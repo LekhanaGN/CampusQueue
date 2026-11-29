@@ -1105,3 +1105,107 @@ body {
         grid-template-columns: repeat(2, 1fr);
     }
 }
+
+
+/* ==================== PHASE 6: QUEUE MANAGEMENT ==================== */
+
+/* Queue status notice banner in Queue section */
+#queueActionNotice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background-color: var(--cq-peach);
+    border: 1px solid var(--cq-border);
+    border-radius: var(--cq-radius-sm);
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 0.9rem;
+}
+
+#queueActionNotice.cq-notice-success {
+    background-color: #EDFAF2;
+    border-color: rgba(39, 174, 96, 0.3);
+    color: #1a5c38;
+}
+
+#queueActionNotice.cq-notice-error {
+    background-color: #FEF0F0;
+    border-color: rgba(220, 53, 69, 0.3);
+    color: #842029;
+}
+
+/* Large expressive token badge number */
+.cq-token-number {
+    font-family: "DM Serif Display", Georgia, serif;
+    font-size: clamp(2.8rem, 6vw, 4.2rem);
+    font-weight: 400;
+    color: var(--cq-ink);
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+/* Queue card container inside queue section */
+.cq-queue-card {
+    padding: 28px 24px 24px;
+    border-radius: var(--cq-radius-card);
+    border: 1px solid var(--cq-border);
+    background-color: var(--cq-white);
+}
+
+/* Top row: token number + status badge */
+.cq-queue-token-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+/* Metrics row: Now Serving / Position / Est. Wait */
+.cq-queue-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.cq-queue-metric {
+    background-color: var(--cq-cream);
+    border: 1px solid var(--cq-border);
+    border-radius: var(--cq-radius-sm);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cq-queue-metric-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--cq-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.cq-queue-metric-value {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--cq-ink);
+}
+
+/* Status badge for 'serving' */
+.cq-status-serving {
+    background-color: #D4F5E9;
+    color: #166534;
+}
+
+@media (max-width: 575.98px) {
+    .cq-queue-metrics {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .cq-queue-token-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
