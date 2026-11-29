@@ -1,4 +1,4 @@
-// Student Dashboard client-side logic (Phase 4 + Phase 5 Appointment Management)
+// Student Dashboard client-side logic (Phase 4 + Phase 5 + Phase 6 Queue Management)
 // Uses `token` and `logout()` already defined in /js/dashboard.js
 
 let studentDashboardInitialized = false;
@@ -7,6 +7,12 @@ let allAppointmentsCache = [];
 let currentAppointmentFilter = "all";
 let pendingCancelAppointment = null;
 let isCancellingAppointment = false;
+
+// Phase 6 queue state
+let pendingJoinQueueService = null;   // { id, name, avg_service_time }
+let isJoiningQueue = false;
+let pendingCancelToken = null;        // { id, token_display, service_name }
+let isCancellingToken = false;
 
 const bookingState = {
     step: 1,
@@ -449,6 +455,7 @@ function renderFilteredMyAppointments() {
 
 /**
  * Renders the queue status preview or detailed view.
+ * In the detail view (queueDetailContainer) it also shows Join / Cancel controls.
  */
 function renderQueueSection(containerId, queuePreview) {
     const container = document.getElementById(containerId);
@@ -479,16 +486,36 @@ function renderQueueSection(containerId, queuePreview) {
             ? "Your turn"
             : `~${queuePreview.estimated_wait_minutes} min`;
 
+    // Show token display if available, else fallback to raw number
+    const tokenDisplay = queuePreview.token_display
+        ? escapeHtml(queuePreview.token_display)
+        : `#${escapeHtml(queuePreview.token_number)}`;
+
+    const cancelBtnHtml =
+        containerId === "queueDetailContainer" && status === "waiting" && !isPreviewMode()
+            ? `<button type="button"
+                       class="btn cq-btn-danger-pill btn-sm"
+                       id="leaveQueueBtn"
+                       data-token-id="${escapeHtml(queuePreview.id)}"
+                       data-token-display="${tokenDisplay}"
+                       data-service-name="${escapeHtml(queuePreview.service_name)}">
+                   <i class="bi bi-x-circle me-1"></i> Leave Queue
+               </button>`
+            : "";
+
     container.innerHTML = `
         <div class="cq-queue-card">
             <div class="cq-queue-token-row">
                 <div>
                     <div class="cq-eyebrow">Active Token · ${escapeHtml(queuePreview.service_name)}</div>
-                    <div class="cq-token-number">#${escapeHtml(queuePreview.token_number)}</div>
+                    <div class="cq-token-number">${tokenDisplay}</div>
                 </div>
-                <span class="cq-status-badge cq-status-${escapeHtml(status)}">
-                    ${escapeHtml(status)}
-                </span>
+                <div class="d-flex flex-column align-items-end gap-2">
+                    <span class="cq-status-badge cq-status-${escapeHtml(status)}">
+                        ${escapeHtml(status)}
+                    </span>
+                    ${cancelBtnHtml}
+                </div>
             </div>
             <div class="cq-queue-metrics">
                 <div class="cq-queue-metric">
@@ -506,6 +533,20 @@ function renderQueueSection(containerId, queuePreview) {
             </div>
         </div>
     `;
+
+    // Bind Leave Queue button after rendering
+    if (containerId === "queueDetailContainer") {
+        const leaveBtn = document.getElementById("leaveQueueBtn");
+        if (leaveBtn) {
+            leaveBtn.addEventListener("click", () => {
+                openCancelTokenModal(
+                    leaveBtn.dataset.tokenId,
+                    leaveBtn.dataset.tokenDisplay,
+                    leaveBtn.dataset.serviceName
+                );
+            });
+        }
+    }
 }
 
 // ==================== PHASE 5: 4-STEP BOOKING WORKFLOW ====================
@@ -1012,6 +1053,11 @@ function renderDashboardPayload(data) {
 
     renderQueueSection("queuePreviewContainer", data.queuePreview || null);
     renderQueueSection("queueDetailContainer", data.queuePreview || null);
+
+    // Phase 6: Populate join-queue service grid with current servicesCatalog
+    if (servicesCatalog.length > 0) {
+        renderServiceCards("joinQueueServicesGrid", servicesCatalog, "Join Queue");
+    }
 }
 
 /**
@@ -1020,6 +1066,7 @@ function renderDashboardPayload(data) {
 async function loadServices() {
     showLoading("servicesGrid", "Loading college services...");
     showLoading("bookingServicesGrid", "Loading college services...");
+    showLoading("joinQueueServicesGrid", "Loading college services...");
 
     try {
         const response = await fetch("/api/services");
@@ -1038,6 +1085,7 @@ async function loadServices() {
 
         renderServiceCards("servicesGrid", services, "Book Appointment");
         renderServiceCards("bookingServicesGrid", services, "Select Service");
+        renderServiceCards("joinQueueServicesGrid", services, "Join Queue");
         return true;
     } catch (error) {
         if (window.previewDashboardData?.services) {
@@ -1049,6 +1097,7 @@ async function loadServices() {
             }
             renderServiceCards("servicesGrid", previewServices, "Book Appointment");
             renderServiceCards("bookingServicesGrid", previewServices, "Select Service");
+            renderServiceCards("joinQueueServicesGrid", previewServices, "Join Queue");
             return true;
         }
 
@@ -1060,6 +1109,12 @@ async function loadServices() {
         );
         showEmptyState(
             "bookingServicesGrid",
+            "bi-exclamation-triangle",
+            "Unable to load services",
+            "Please check your connection and click Retry."
+        );
+        showEmptyState(
+            "joinQueueServicesGrid",
             "bi-exclamation-triangle",
             "Unable to load services",
             "Please check your connection and click Retry."
@@ -1247,6 +1302,27 @@ function setupEventListeners() {
     document.getElementById("refreshAppointmentsBtn")?.addEventListener("click", refreshAppointmentsOnly);
     document.getElementById("refreshQueueBtn")?.addEventListener("click", refreshQueueOnly);
 
+    // Phase 6: Join Queue modal events
+    document.getElementById("closeJoinQueueModalBtn")?.addEventListener("click", closeJoinQueueModal);
+    document.getElementById("cancelJoinQueueBtn")?.addEventListener("click", closeJoinQueueModal);
+    document.getElementById("confirmJoinQueueBtn")?.addEventListener("click", confirmJoinQueue);
+    document.getElementById("joinQueueBackdrop")?.addEventListener("click", (event) => {
+        if (event.target.id === "joinQueueBackdrop") closeJoinQueueModal();
+    });
+
+    // Phase 6: Cancel Token (Leave Queue) modal events
+    document.getElementById("closeCancelTokenModalBtn")?.addEventListener("click", closeCancelTokenModal);
+    document.getElementById("keepTokenBtn")?.addEventListener("click", closeCancelTokenModal);
+    document.getElementById("confirmCancelTokenBtn")?.addEventListener("click", confirmCancelToken);
+    document.getElementById("cancelTokenBackdrop")?.addEventListener("click", (event) => {
+        if (event.target.id === "cancelTokenBackdrop") closeCancelTokenModal();
+    });
+
+    // Phase 6: Dismiss queue notice
+    document.getElementById("dismissQueueNoticeBtn")?.addEventListener("click", () => {
+        setQueueNotice(null, "");
+    });
+
     // Booking wizard controls
     document.getElementById("resetBookingBtn")?.addEventListener("click", resetBookingWizard);
     document.getElementById("changeServiceBtn")?.addEventListener("click", resetBookingWizard);
@@ -1290,6 +1366,19 @@ function setupEventListeners() {
         const bookBtn = event.target.closest(".cq-book-trigger");
         if (bookBtn) {
             const serviceId = bookBtn.dataset.serviceId;
+            const serviceName = bookBtn.dataset.serviceName;
+
+            // Check if this button lives inside the queue section's join grid
+            const inQueueSection = bookBtn.closest("#joinQueueServicesGrid");
+            if (inQueueSection) {
+                // Phase 6: open Join Queue modal
+                const service = servicesCatalog.find((s) => Number(s.id) === Number(serviceId))
+                    || { id: Number(serviceId), name: serviceName, avg_service_time: 5 };
+                openJoinQueueModal(service);
+                return;
+            }
+
+            // Phase 5: Book appointment flow
             switchSection("book-appointment");
             selectServiceForBooking(serviceId);
             return;
@@ -1330,6 +1419,239 @@ async function loadAllDashboardData() {
         );
     }
 }
+
+// ==================== PHASE 6: QUEUE MANAGEMENT ====================
+
+/**
+ * Shows or clears the action notice inside the Queue Status section.
+ */
+function setQueueNotice(type, text) {
+    const box = document.getElementById("queueActionNotice");
+    const textEl = document.getElementById("queueActionNoticeText");
+    const icon = document.getElementById("queueNoticeIcon");
+    if (!box || !textEl) return;
+
+    box.classList.remove("d-none", "cq-notice-success", "cq-notice-error");
+    if (!text) {
+        box.classList.add("d-none");
+        return;
+    }
+
+    if (type === "success") {
+        box.classList.add("cq-notice-success");
+        if (icon) icon.className = "bi bi-check-circle";
+    } else if (type === "error") {
+        box.classList.add("cq-notice-error");
+        if (icon) icon.className = "bi bi-exclamation-triangle";
+    } else {
+        if (icon) icon.className = "bi bi-info-circle";
+    }
+    textEl.textContent = text;
+}
+
+/**
+ * Formats a token number into an alphanumeric display (e.g. service 1 → "A001").
+ */
+function formatTokenDisplay(serviceId, tokenNumber) {
+    const letter = String.fromCharCode(64 + Number(serviceId));
+    return `${letter}${String(tokenNumber).padStart(3, "0")}`;
+}
+
+/**
+ * Opens the Join Queue confirmation modal for a chosen service.
+ */
+function openJoinQueueModal(service) {
+    if (isPreviewMode()) {
+        setQueueNotice("info", "Joining the queue is disabled in development preview mode. Log in as a student to get a real token.");
+        return;
+    }
+
+    pendingJoinQueueService = service;
+    const detailsEl = document.getElementById("joinQueueModalDetails");
+    if (detailsEl) {
+        detailsEl.innerHTML = `
+            <span class="cq-detail-label">${escapeHtml(service.name)}</span>
+            <span class="cq-detail-value">Today's queue · ~${escapeHtml(service.avg_service_time || 5)} min avg per student</span>
+        `;
+    }
+
+    const confirmBtn = document.getElementById("confirmJoinQueueBtn");
+    if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = `<i class="bi bi-ticket-perforated me-1"></i> Confirm & Get Token`;
+    }
+
+    document.getElementById("joinQueueBackdrop")?.classList.remove("d-none");
+}
+
+function closeJoinQueueModal() {
+    pendingJoinQueueService = null;
+    isJoiningQueue = false;
+    document.getElementById("joinQueueBackdrop")?.classList.add("d-none");
+}
+
+/**
+ * Submits the join-queue request to POST /api/queue/join.
+ */
+async function confirmJoinQueue() {
+    if (isPreviewMode() || isJoiningQueue || !pendingJoinQueueService) return;
+
+    const service = pendingJoinQueueService;
+    const confirmBtn = document.getElementById("confirmJoinQueueBtn");
+    isJoiningQueue = true;
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Joining...`;
+    }
+
+    try {
+        const response = await fetch("/api/queue/join", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ serviceId: service.id })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to join queue");
+        }
+
+        closeJoinQueueModal();
+        const t = data.token;
+        setQueueNotice(
+            "success",
+            `You joined the ${t.service_name} queue. Your token is ${t.token_display}. Please wait for your number to be called.`
+        );
+
+        // Refresh the full dashboard so stats and queue preview update
+        await loadStudentDashboardData();
+        // Also reload the join-queue service cards to reflect new state
+        renderServiceCards("joinQueueServicesGrid", servicesCatalog, "Join Queue");
+    } catch (error) {
+        closeJoinQueueModal();
+        setQueueNotice("error", error.message || "Failed to join queue. Please try again.");
+    }
+}
+
+/**
+ * Opens the Leave Queue confirmation modal.
+ */
+function openCancelTokenModal(tokenId, tokenDisplay, serviceName) {
+    if (isPreviewMode()) return;
+
+    pendingCancelToken = { id: tokenId, token_display: tokenDisplay, service_name: serviceName };
+    const detailsEl = document.getElementById("cancelTokenModalDetails");
+    if (detailsEl) {
+        detailsEl.innerHTML = `
+            <span class="cq-detail-label">${escapeHtml(serviceName)}</span>
+            <span class="cq-detail-value">Token ${escapeHtml(tokenDisplay)}</span>
+        `;
+    }
+
+    const confirmBtn = document.getElementById("confirmCancelTokenBtn");
+    if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Leave Queue";
+    }
+
+    document.getElementById("cancelTokenBackdrop")?.classList.remove("d-none");
+}
+
+function closeCancelTokenModal() {
+    pendingCancelToken = null;
+    isCancellingToken = false;
+    document.getElementById("cancelTokenBackdrop")?.classList.add("d-none");
+}
+
+/**
+ * Submits the cancel-token request to DELETE /api/queue/:id.
+ */
+async function confirmCancelToken() {
+    if (isPreviewMode() || isCancellingToken || !pendingCancelToken) return;
+
+    const { id: tokenId, token_display: tokenDisplay, service_name: serviceName } = pendingCancelToken;
+    const confirmBtn = document.getElementById("confirmCancelTokenBtn");
+    isCancellingToken = true;
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Leaving...";
+    }
+
+    try {
+        const response = await fetch(`/api/queue/${encodeURIComponent(tokenId)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` }
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to cancel token");
+        }
+
+        closeCancelTokenModal();
+        setQueueNotice("success", `You have left the ${serviceName} queue. Token ${tokenDisplay} has been cancelled.`);
+
+        await loadStudentDashboardData();
+        renderServiceCards("joinQueueServicesGrid", servicesCatalog, "Join Queue");
+    } catch (error) {
+        closeCancelTokenModal();
+        setQueueNotice("error", error.message || "Failed to leave queue. Please try again.");
+    }
+}
+
+/**
+ * Loads the full queue status panel (detail view) for a specific service.
+ * Used for per-service queue status display (future extensibility).
+ */
+async function loadQueueStatus(serviceId) {
+    showLoading("queueDetailContainer", "Loading queue status...");
+
+    try {
+        const response = await fetch(`/api/queue/${encodeURIComponent(serviceId)}/status`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!response.ok) throw new Error("Failed to load queue status");
+        const data = await response.json();
+
+        if (!data.my_token) {
+            showEmptyState(
+                "queueDetailContainer",
+                "bi-ticket-perforated",
+                "No active queue token",
+                "You are not currently in any queue. Join a service queue below to get a token."
+            );
+            return;
+        }
+
+        // Shape into the queuePreview format renderQueueSection expects
+        const preview = {
+            id:                       data.my_token.id,
+            service_id:               data.service.id,
+            service_name:             data.service.name,
+            token_number:             data.my_token.token_number,
+            token_display:            data.my_token.token_display,
+            current_serving_token:    data.serving_token,
+            position:                 data.my_token.position,
+            estimated_wait_minutes:   data.my_token.estimated_wait_minutes,
+            status:                   data.my_token.status,
+            queue_date:               data.queue_date
+        };
+
+        renderQueueSection("queueDetailContainer", preview);
+    } catch (error) {
+        showEmptyState(
+            "queueDetailContainer",
+            "bi-exclamation-triangle",
+            "Unable to load queue status",
+            "Please check your connection and try again."
+        );
+    }
+}
+
+// ==================== END OF PHASE 6 ====================
 
 /**
  * Entry point called once /js/dashboard.js finishes verifying authentication.

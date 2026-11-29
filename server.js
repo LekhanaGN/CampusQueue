@@ -11,10 +11,12 @@ app.use(express.json());
 const authRoutes = require("./routes/auth");
 const studentRoutes = require("./routes/student");
 const appointmentRoutes = require("./routes/appointments");
+const queueRoutes = require("./routes/queue");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/student", studentRoutes);
 app.use("/api", appointmentRoutes);
+app.use("/api/queue", queueRoutes);
 app.use(express.static("public"));
 
 io.on("connection", (socket) => {

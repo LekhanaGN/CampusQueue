@@ -548,7 +548,7 @@
                             <p class="cq-eyebrow">Live Queue</p>
                             <h1 class="cq-serif-heading">Queue Status</h1>
                             <p class="cq-welcome-subtitle mb-0">
-                                Check your active token number, current serving counter, and estimated wait time.
+                                Join a service queue to get a digital token, track your position, and check wait time.
                             </p>
                         </div>
                         <button id="refreshQueueBtn"
@@ -558,12 +558,106 @@
                         </button>
                     </div>
 
+                    <!-- Queue Action Notice (success / error) -->
+                    <div id="queueActionNotice" class="cq-notice d-none" role="status">
+                        <div class="d-flex align-items-center gap-2">
+                            <i id="queueNoticeIcon" class="bi bi-check-circle"></i>
+                            <span id="queueActionNoticeText"></span>
+                        </div>
+                        <button id="dismissQueueNoticeBtn"
+                                type="button"
+                                class="cq-icon-btn"
+                                aria-label="Dismiss message">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </div>
+
+                    <!-- Active Token Detail Panel (shown when student has a token) -->
+                    <div id="queueDetailContainer" class="cq-panel mb-4">
+                        <!-- Populated dynamically -->
+                    </div>
+
+                    <!-- Join Queue Panel -->
                     <div class="cq-panel">
-                        <div id="queueDetailContainer">
-                            <!-- Populated dynamically -->
+                        <div class="cq-panel-header mb-3">
+                            <div>
+                                <h2 class="cq-section-title">Join a Service Queue</h2>
+                                <p class="cq-section-subtitle mb-0">
+                                    Select a college counter to join today's digital queue and receive a token number.
+                                </p>
+                            </div>
+                        </div>
+                        <div id="joinQueueServicesGrid" class="row g-3 g-md-4">
+                            <!-- Populated dynamically – same service cards with "Join Queue" button -->
                         </div>
                     </div>
                 </section>
+
+                <!-- ==================== JOIN QUEUE CONFIRM DIALOG ==================== -->
+                <div id="joinQueueBackdrop" class="cq-modal-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="joinQueueModalTitle">
+                    <div class="cq-modal-card">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                            <h2 id="joinQueueModalTitle" class="cq-section-title">Join Queue?</h2>
+                            <button id="closeJoinQueueModalBtn"
+                                    type="button"
+                                    class="cq-icon-btn"
+                                    aria-label="Close dialog">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        </div>
+                        <p class="text-muted small mb-3">
+                            You will receive a unique token number for this service queue. Please be present at the counter when your token is called.
+                        </p>
+                        <div id="joinQueueModalDetails" class="cq-detail-tile mb-4">
+                            <!-- Populated before opening -->
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button id="cancelJoinQueueBtn"
+                                    type="button"
+                                    class="btn cq-btn-outline">
+                                Cancel
+                            </button>
+                            <button id="confirmJoinQueueBtn"
+                                    type="button"
+                                    class="btn cq-btn-pill">
+                                <i class="bi bi-ticket-perforated me-1"></i> Confirm & Get Token
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== CANCEL TOKEN CONFIRM DIALOG ==================== -->
+                <div id="cancelTokenBackdrop" class="cq-modal-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="cancelTokenModalTitle">
+                    <div class="cq-modal-card">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                            <h2 id="cancelTokenModalTitle" class="cq-section-title">Leave Queue?</h2>
+                            <button id="closeCancelTokenModalBtn"
+                                    type="button"
+                                    class="cq-icon-btn"
+                                    aria-label="Close dialog">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        </div>
+                        <p class="text-muted small mb-3">
+                            Leaving the queue will cancel your token. Your position will be lost and you will need to rejoin to get a new token.
+                        </p>
+                        <div id="cancelTokenModalDetails" class="cq-detail-tile mb-4">
+                            <!-- Populated before opening -->
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button id="keepTokenBtn"
+                                    type="button"
+                                    class="btn cq-btn-outline">
+                                Stay in Queue
+                            </button>
+                            <button id="confirmCancelTokenBtn"
+                                    type="button"
+                                    class="btn cq-btn-danger-pill">
+                                Leave Queue
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- ==================== MY PROFILE SECTION ==================== -->
                 <section id="section-my-profile" class="cq-section d-none">
