@@ -1,6 +1,29 @@
 const token = sessionStorage.getItem("token");
 
 async function checkAuth() {
+    const params = new URLSearchParams(window.location.search);
+    const isStudentPreviewRequested =
+        params.get("preview") === "true" &&
+        document.body.dataset.role === "student";
+
+    if (!token && isStudentPreviewRequested) {
+        try {
+            const previewResponse = await fetch("/api/dev/student-preview");
+            if (previewResponse.ok) {
+                const previewData = await previewResponse.json();
+                window.previewDashboardData = previewData;
+                window.currentUser = previewData.profile;
+
+                document.dispatchEvent(
+                    new CustomEvent("dashboardReady", { detail: previewData.profile })
+                );
+                return;
+            }
+        } catch (error) {
+            // Fall through to standard authentication redirect
+        }
+    }
+
     if (!token) {
         window.location.replace("/");
         return;
@@ -27,8 +50,16 @@ async function checkAuth() {
             return;
         }
 
-        document.getElementById("welcome").textContent =
-            `Welcome, ${user.full_name}`;
+        window.currentUser = user;
+
+        const welcomeEl = document.getElementById("welcome");
+        if (welcomeEl) {
+            welcomeEl.textContent = `Welcome, ${user.full_name}`;
+        }
+
+        document.dispatchEvent(
+            new CustomEvent("dashboardReady", { detail: user })
+        );
 
     } catch (error) {
         window.location.replace("/");
@@ -36,6 +67,12 @@ async function checkAuth() {
 }
 
 async function logout() {
+    if (!token) {
+        sessionStorage.clear();
+        window.location.replace("/");
+        return;
+    }
+
     try {
         await fetch("/api/auth/logout", {
             method: "POST",
