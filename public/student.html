@@ -288,27 +288,205 @@
                             <p class="cq-eyebrow">Appointments</p>
                             <h1 class="cq-serif-heading">Book an Appointment</h1>
                             <p class="cq-welcome-subtitle mb-0">
-                                Browse active college services. Time-slot selection and online booking
-                                will be enabled in the next project phase.
+                                Choose a college service, pick a future date, select an available time slot, and confirm your visit.
                             </p>
+                        </div>
+                        <button id="resetBookingBtn"
+                                type="button"
+                                class="btn cq-btn-outline d-none">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Start Over
+                        </button>
+                    </div>
+
+                    <!-- 4-Step Progress Indicator -->
+                    <div class="cq-stepper" aria-label="Booking progress">
+                        <div class="cq-step-item active" data-step-indicator="1">
+                            <span class="cq-step-num">1</span>
+                            <span class="cq-step-label">Service</span>
+                        </div>
+                        <div class="cq-step-item" data-step-indicator="2">
+                            <span class="cq-step-num">2</span>
+                            <span class="cq-step-label">Date</span>
+                        </div>
+                        <div class="cq-step-item" data-step-indicator="3">
+                            <span class="cq-step-num">3</span>
+                            <span class="cq-step-label">Time Slot</span>
+                        </div>
+                        <div class="cq-step-item" data-step-indicator="4">
+                            <span class="cq-step-num">4</span>
+                            <span class="cq-step-label">Confirm</span>
                         </div>
                     </div>
 
-                    <div class="cq-notice mb-4">
+                    <!-- Booking Feedback Banner (Validation / Errors / Success) -->
+                    <div id="bookingFeedback" class="cq-notice d-none" role="status">
                         <div class="d-flex align-items-start gap-2">
-                            <i class="bi bi-calendar2-week mt-1"></i>
+                            <i id="bookingFeedbackIcon" class="bi bi-info-circle mt-1"></i>
                             <div>
-                                <strong>Phase 5 Preview</strong>
-                                <p class="mb-0">
-                                    Appointment slot booking is scheduled for the next phase.
-                                    Services shown below are loaded live from Supabase.
+                                <strong id="bookingFeedbackTitle">Notice</strong>
+                                <p id="bookingFeedbackText" class="mb-0"></p>
+                            </div>
+                        </div>
+                        <button id="dismissBookingFeedbackBtn"
+                                type="button"
+                                class="cq-icon-btn"
+                                aria-label="Dismiss message">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </div>
+
+                    <!-- Step 1: Select Service -->
+                    <div id="bookingStep1" class="cq-booking-stage">
+                        <div class="cq-section-header">
+                            <div>
+                                <h2 class="cq-section-title">Step 1: Select a College Service</h2>
+                                <p class="cq-section-subtitle">
+                                    Pick the campus counter you need to visit.
                                 </p>
+                            </div>
+                        </div>
+                        <div id="bookingServicesGrid" class="row g-3 g-md-4">
+                            <!-- Populated dynamically via /api/services -->
+                        </div>
+                    </div>
+
+                    <!-- Step 2 & Step 3: Select Date & Time Slot -->
+                    <div id="bookingStep2And3" class="cq-booking-stage d-none">
+                        <div class="cq-selected-bar mb-4">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="cq-service-icon cq-pastel-peach mb-0">
+                                    <i id="selectedServiceIcon" class="bi bi-building"></i>
+                                </span>
+                                <div>
+                                    <div class="cq-eyebrow mb-0">Selected Service</div>
+                                    <div id="selectedServiceTitle" class="fw-semibold fs-5">—</div>
+                                    <div id="selectedServiceDesc" class="text-muted small">—</div>
+                                </div>
+                            </div>
+                            <button id="changeServiceBtn"
+                                    type="button"
+                                    class="btn cq-btn-outline btn-sm">
+                                Change Service
+                            </button>
+                        </div>
+
+                        <div class="row g-4">
+                            <!-- Step 2: Date Selection -->
+                            <div class="col-12 col-lg-5">
+                                <div class="cq-panel h-100">
+                                    <h2 class="cq-section-title mb-1">Step 2: Select a Date</h2>
+                                    <p class="cq-section-subtitle mb-3">
+                                        Choose today or an upcoming available date.
+                                    </p>
+
+                                    <label for="appointmentDateInput" class="form-label fw-semibold small">
+                                        Appointment Date
+                                    </label>
+                                    <input type="date"
+                                           id="appointmentDateInput"
+                                           class="form-control cq-date-input mb-3">
+
+                                    <div class="cq-eyebrow mt-3 mb-2">Available Dates</div>
+                                    <div id="availableDatesContainer" class="cq-date-chips">
+                                        <!-- Populated dynamically via /api/slots/dates -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Step 3: Time Slot Selection -->
+                            <div class="col-12 col-lg-7">
+                                <div class="cq-panel h-100">
+                                    <div class="cq-panel-header">
+                                        <div>
+                                            <h2 class="cq-section-title mb-1">Step 3: Select a Time Slot</h2>
+                                            <p id="slotsSubtitle" class="cq-section-subtitle mb-0">
+                                                Pick a date to view available slots and remaining capacity.
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div id="timeSlotsContainer">
+                                        <!-- Populated dynamically via /api/slots -->
+                                    </div>
+
+                                    <div id="slotProceedBar" class="cq-proceed-bar d-none">
+                                        <div class="small">
+                                            <span class="text-muted">Selected:</span>
+                                            <strong id="selectedSlotSummary">—</strong>
+                                        </div>
+                                        <button id="proceedToConfirmBtn"
+                                                type="button"
+                                                class="btn cq-btn-pill">
+                                            Review Booking <i class="bi bi-arrow-right ms-1"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div id="bookingServicesGrid" class="row g-3 g-md-4">
-                        <!-- Mirrors services loaded from /api/services -->
+                    <!-- Step 4: Booking Confirmation -->
+                    <div id="bookingStep4" class="cq-booking-stage d-none">
+                        <div class="cq-panel cq-confirm-panel">
+                            <p class="cq-eyebrow">Step 4: Booking Confirmation</p>
+                            <h2 class="cq-section-title mb-2">Review Your Appointment Details</h2>
+                            <p class="cq-section-subtitle mb-4">
+                                Please verify the details below before confirming your appointment.
+                            </p>
+
+                            <div class="row g-3 mb-4">
+                                <div class="col-12 col-md-6">
+                                    <div class="cq-detail-tile">
+                                        <span class="cq-detail-label">Service</span>
+                                        <span id="confirmServiceName" class="cq-detail-value">—</span>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <div class="cq-detail-tile">
+                                        <span class="cq-detail-label">Appointment Date</span>
+                                        <span id="confirmDate" class="cq-detail-value">—</span>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <div class="cq-detail-tile">
+                                        <span class="cq-detail-label">Time Slot</span>
+                                        <span id="confirmTimeSlot" class="cq-detail-value">—</span>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <div class="cq-detail-tile">
+                                        <span class="cq-detail-label">Student</span>
+                                        <span id="confirmStudentInfo" class="cq-detail-value">—</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="confirmActionsRow" class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                                <button id="backToSlotsBtn"
+                                        type="button"
+                                        class="btn cq-btn-outline">
+                                    <i class="bi bi-arrow-left me-1"></i> Go Back
+                                </button>
+                                <button id="confirmBookingBtn"
+                                        type="button"
+                                        class="btn cq-btn-pill">
+                                    <i class="bi bi-check2-circle me-1"></i> Confirm Booking
+                                </button>
+                            </div>
+
+                            <div id="bookingSuccessActions" class="d-none mt-4 pt-3 border-top d-flex flex-wrap gap-2">
+                                <button type="button"
+                                        class="btn cq-btn-pill"
+                                        data-jump-section="my-appointments">
+                                    View My Appointments
+                                </button>
+                                <button id="bookAnotherBtn"
+                                        type="button"
+                                        class="btn cq-btn-outline">
+                                    Book Another Appointment
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
@@ -319,14 +497,41 @@
                             <p class="cq-eyebrow">Schedule</p>
                             <h1 class="cq-serif-heading">My Appointments</h1>
                             <p class="cq-welcome-subtitle mb-0">
-                                Complete record of your booked, completed, and cancelled appointments.
+                                View your appointment history and cancel eligible upcoming bookings.
                             </p>
                         </div>
-                        <button id="refreshAppointmentsBtn"
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="button"
+                                    class="btn cq-btn-pill"
+                                    data-jump-section="book-appointment">
+                                <i class="bi bi-plus-lg me-1"></i> Book New
+                            </button>
+                            <button id="refreshAppointmentsBtn"
+                                    type="button"
+                                    class="btn cq-btn-outline">
+                                <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="appointmentActionNotice" class="cq-notice d-none" role="status">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-check-circle"></i>
+                            <span id="appointmentActionNoticeText"></span>
+                        </div>
+                        <button id="dismissApptNoticeBtn"
                                 type="button"
-                                class="btn cq-btn-outline">
-                            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                                class="cq-icon-btn"
+                                aria-label="Dismiss message">
+                            <i class="bi bi-x"></i>
                         </button>
+                    </div>
+
+                    <div class="cq-filter-bar mb-3" role="tablist" aria-label="Filter appointments">
+                        <button type="button" class="cq-filter-pill active" data-appt-filter="all">All</button>
+                        <button type="button" class="cq-filter-pill" data-appt-filter="booked">Confirmed</button>
+                        <button type="button" class="cq-filter-pill" data-appt-filter="completed">Completed</button>
+                        <button type="button" class="cq-filter-pill" data-appt-filter="cancelled">Cancelled</button>
                     </div>
 
                     <div class="cq-panel">
@@ -412,6 +617,39 @@
 
             </div>
         </main>
+    </div>
+
+    <!-- Cancel Appointment Confirmation Dialog -->
+    <div id="cancelConfirmBackdrop" class="cq-modal-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="cancelModalTitle">
+        <div class="cq-modal-card">
+            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                <h2 id="cancelModalTitle" class="cq-section-title">Cancel Appointment?</h2>
+                <button id="closeCancelModalBtn"
+                        type="button"
+                        class="cq-icon-btn"
+                        aria-label="Close dialog">
+                    <i class="bi bi-x"></i>
+                </button>
+            </div>
+            <p class="text-muted small mb-3">
+                Cancelling releases your reserved time slot for other students. This action updates your appointment status to cancelled.
+            </p>
+            <div id="cancelModalDetails" class="cq-detail-tile mb-4">
+                <!-- Populated before opening -->
+            </div>
+            <div class="d-flex justify-content-end gap-2">
+                <button id="keepAppointmentBtn"
+                        type="button"
+                        class="btn cq-btn-outline">
+                    Keep Appointment
+                </button>
+                <button id="confirmCancelBtn"
+                        type="button"
+                        class="btn cq-btn-danger-pill">
+                    Confirm Cancellation
+                </button>
+            </div>
+        </div>
     </div>
 
     <script src="/js/dashboard.js"></script>

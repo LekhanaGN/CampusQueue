@@ -1,7 +1,21 @@
-// Student Dashboard client-side logic
+// Student Dashboard client-side logic (Phase 4 + Phase 5 Appointment Management)
 // Uses `token` and `logout()` already defined in /js/dashboard.js
 
 let studentDashboardInitialized = false;
+let servicesCatalog = [];
+let allAppointmentsCache = [];
+let currentAppointmentFilter = "all";
+let pendingCancelAppointment = null;
+let isCancellingAppointment = false;
+
+const bookingState = {
+    step: 1,
+    service: null,
+    date: "",
+    slots: [],
+    selectedSlot: null,
+    isSubmitting: false
+};
 
 // Maps known college service names to a clean line icon and pastel accent class
 const SERVICE_VISUALS = {
@@ -22,6 +36,10 @@ const SERVICE_VISUALS = {
         bgClass: "cq-pastel-peach"
     }
 };
+
+function isPreviewMode() {
+    return Boolean(window.previewDashboardData);
+}
 
 /**
  * Escapes HTML special characters before inserting database text into templates.
@@ -59,11 +77,25 @@ function getGreetingPrefix() {
 }
 
 /**
+ * Returns today's date in YYYY-MM-DD format for date input min validation.
+ */
+function getTodayDateString() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+/**
  * Formats a date string nicely (e.g., "Nov 29, 2026").
  */
 function formatDate(dateString) {
     if (!dateString) return "Date not available";
-    const date = new Date(dateString);
+    const normalized = /^\d{4}-\d{2}-\d{2}$/.test(dateString)
+        ? `${dateString}T00:00:00`
+        : dateString;
+    const date = new Date(normalized);
     if (Number.isNaN(date.getTime())) return "Date not available";
     return date.toLocaleDateString("en-US", {
         month: "short",
@@ -84,6 +116,15 @@ function formatTimeSlot(startTime, endTime) {
     }
     const opts = { hour: "numeric", minute: "2-digit" };
     return `${start.toLocaleTimeString("en-US", opts)} – ${end.toLocaleTimeString("en-US", opts)}`;
+}
+
+/**
+ * Maps database appointment statuses to clear user-facing labels.
+ */
+function getAppointmentStatusLabel(status) {
+    const normalized = (status || "booked").toLowerCase();
+    if (normalized === "booked") return "Confirmed";
+    return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
 /**
@@ -134,19 +175,53 @@ function setErrorBanner(message) {
 }
 
 /**
- * Displays a clear notice when a student clicks Book Appointment (coming in Phase 5).
+ * Shows or clears the booking feedback banner (info, success, or error).
  */
-function showBookingNotice(serviceName) {
-    const notice = document.getElementById("bookingPhaseNotice");
-    const title = document.getElementById("bookingNoticeTitle");
-    const text = document.getElementById("bookingNoticeText");
-    if (!notice || !title || !text) return;
+function setBookingFeedback(type, title, text) {
+    const box = document.getElementById("bookingFeedback");
+    const icon = document.getElementById("bookingFeedbackIcon");
+    const titleEl = document.getElementById("bookingFeedbackTitle");
+    const textEl = document.getElementById("bookingFeedbackText");
+    if (!box || !icon || !titleEl || !textEl) return;
 
-    title.textContent = `${serviceName} — Booking Opens Next Phase`;
-    text.textContent =
-        "Online time-slot selection and appointment booking will be implemented in Phase 5. Right now you can review available services and track existing records.";
-    notice.classList.remove("d-none");
-    notice.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    box.classList.remove("d-none", "cq-notice-success", "cq-notice-error");
+
+    if (!type) {
+        box.classList.add("d-none");
+        return;
+    }
+
+    if (type === "success") {
+        box.classList.add("cq-notice-success");
+        icon.className = "bi bi-check-circle mt-1";
+    } else if (type === "error") {
+        box.classList.add("cq-notice-error");
+        icon.className = "bi bi-exclamation-triangle mt-1";
+    } else {
+        icon.className = "bi bi-info-circle mt-1";
+    }
+
+    titleEl.textContent = title;
+    textEl.textContent = text;
+}
+
+/**
+ * Shows or hides the action banner inside My Appointments.
+ */
+function setAppointmentNotice(type, text) {
+    const box = document.getElementById("appointmentActionNotice");
+    const textEl = document.getElementById("appointmentActionNoticeText");
+    if (!box || !textEl) return;
+
+    box.classList.remove("d-none", "cq-notice-success", "cq-notice-error");
+    if (!text) {
+        box.classList.add("d-none");
+        return;
+    }
+
+    if (type === "success") box.classList.add("cq-notice-success");
+    if (type === "error") box.classList.add("cq-notice-error");
+    textEl.textContent = text;
 }
 
 /**
@@ -211,7 +286,7 @@ function renderOverviewStats(stats) {
 /**
  * Renders service cards into a target grid container.
  */
-function renderServiceCards(containerId, services) {
+function renderServiceCards(containerId, services, buttonLabel = "Book Appointment") {
     const container = document.getElementById(containerId);
     if (!container) return;
 
@@ -251,8 +326,9 @@ function renderServiceCards(containerId, services) {
                             </span>
                             <button type="button"
                                     class="btn cq-btn-pill btn-sm cq-book-trigger"
+                                    data-service-id="${escapeHtml(service.id)}"
                                     data-service-name="${escapeHtml(service.name)}">
-                                Book Appointment
+                                ${escapeHtml(buttonLabel)}
                             </button>
                         </div>
                     </div>
@@ -265,22 +341,46 @@ function renderServiceCards(containerId, services) {
 /**
  * Renders an appointments table inside a container, or an empty state if none exist.
  */
-function renderAppointmentsTable(containerId, appointments, emptyTitle, emptyText) {
+function renderAppointmentsTable(containerId, appointments, emptyTitle, emptyText, options = {}) {
     const container = document.getElementById(containerId);
     if (!container) return;
+
+    const showBookingDate = Boolean(options.showBookingDate);
+    const showCancelAction = Boolean(options.showCancelAction);
 
     if (!appointments || appointments.length === 0) {
         showEmptyState(containerId, "bi-calendar2-x", emptyTitle, emptyText);
         return;
     }
 
+    const previewDisabledAttr = isPreviewMode()
+        ? `disabled title="Cancellation is disabled in preview mode"`
+        : "";
+
     const rowsHtml = appointments
         .map((appt) => {
             const status = (appt.status || "booked").toLowerCase();
+            const statusLabel = getAppointmentStatusLabel(status);
             const dateLabel = appt.start_time
                 ? formatDate(appt.start_time)
                 : formatDate(appt.created_at);
             const timeLabel = formatTimeSlot(appt.start_time, appt.end_time);
+            const bookedOnLabel = formatDate(appt.created_at);
+
+            const cancelCell = showCancelAction
+                ? `<td>
+                        ${
+                            status === "booked"
+                                ? `<button type="button"
+                                           class="btn cq-btn-cancel-sm cq-cancel-trigger"
+                                           data-appointment-id="${escapeHtml(appt.id)}"
+                                           ${previewDisabledAttr}>
+                                       Cancel
+                                   </button>`
+                                : `<span class="text-muted small">—</span>`
+                        }
+                   </td>`
+                : "";
 
             return `
                 <tr>
@@ -289,11 +389,13 @@ function renderAppointmentsTable(containerId, appointments, emptyTitle, emptyTex
                     </td>
                     <td>${escapeHtml(dateLabel)}</td>
                     <td>${escapeHtml(timeLabel)}</td>
+                    ${showBookingDate ? `<td>${escapeHtml(bookedOnLabel)}</td>` : ""}
                     <td>
                         <span class="cq-status-badge cq-status-${escapeHtml(status)}">
-                            ${escapeHtml(status)}
+                            ${escapeHtml(statusLabel)}
                         </span>
                     </td>
+                    ${cancelCell}
                 </tr>
             `;
         })
@@ -307,7 +409,9 @@ function renderAppointmentsTable(containerId, appointments, emptyTitle, emptyTex
                         <th>Service</th>
                         <th>Date</th>
                         <th>Time Slot</th>
+                        ${showBookingDate ? "<th>Booked On</th>" : ""}
                         <th>Status</th>
+                        ${showCancelAction ? "<th>Action</th>" : ""}
                     </tr>
                 </thead>
                 <tbody>
@@ -316,6 +420,31 @@ function renderAppointmentsTable(containerId, appointments, emptyTitle, emptyTex
             </table>
         </div>
     `;
+}
+
+/**
+ * Applies the selected status filter and renders the My Appointments table.
+ */
+function renderFilteredMyAppointments() {
+    const filtered =
+        currentAppointmentFilter === "all"
+            ? allAppointmentsCache
+            : allAppointmentsCache.filter(
+                  (appt) => (appt.status || "").toLowerCase() === currentAppointmentFilter
+              );
+
+    const emptyMessage =
+        currentAppointmentFilter === "all"
+            ? "Your booked, completed, and cancelled appointments will appear here."
+            : `You have no ${getAppointmentStatusLabel(currentAppointmentFilter).toLowerCase()} appointments.`;
+
+    renderAppointmentsTable(
+        "allAppointmentsContainer",
+        filtered,
+        "No appointments found",
+        emptyMessage,
+        { showBookingDate: true, showCancelAction: true }
+    );
 }
 
 /**
@@ -379,6 +508,487 @@ function renderQueueSection(containerId, queuePreview) {
     `;
 }
 
+// ==================== PHASE 5: 4-STEP BOOKING WORKFLOW ====================
+
+function updateStepper(activeStep) {
+    bookingState.step = activeStep;
+    document.querySelectorAll("[data-step-indicator]").forEach((el) => {
+        const stepNum = Number(el.dataset.stepIndicator);
+        el.classList.toggle("active", stepNum === activeStep);
+        el.classList.toggle("completed", stepNum < activeStep);
+    });
+}
+
+function showBookingStage(stage) {
+    document.getElementById("bookingStep1")?.classList.toggle("d-none", stage !== "step1");
+    document.getElementById("bookingStep2And3")?.classList.toggle("d-none", stage !== "step23");
+    document.getElementById("bookingStep4")?.classList.toggle("d-none", stage !== "step4");
+    document.getElementById("resetBookingBtn")?.classList.toggle("d-none", stage === "step1");
+}
+
+function resetBookingWizard() {
+    bookingState.service = null;
+    bookingState.date = "";
+    bookingState.slots = [];
+    bookingState.selectedSlot = null;
+    bookingState.isSubmitting = false;
+
+    const dateInput = document.getElementById("appointmentDateInput");
+    if (dateInput) {
+        dateInput.min = getTodayDateString();
+        dateInput.value = "";
+    }
+
+    document.getElementById("slotProceedBar")?.classList.add("d-none");
+    setBookingFeedback(null);
+    updateStepper(1);
+    showBookingStage("step1");
+}
+
+/**
+ * Step 1 -> Step 2: Select a service and load its upcoming dates.
+ */
+async function selectServiceForBooking(serviceId) {
+    const service = servicesCatalog.find((item) => Number(item.id) === Number(serviceId));
+    if (!service) return;
+
+    bookingState.service = service;
+    bookingState.date = "";
+    bookingState.slots = [];
+    bookingState.selectedSlot = null;
+
+    const visual = SERVICE_VISUALS[service.name] || { icon: "bi-briefcase" };
+    const iconEl = document.getElementById("selectedServiceIcon");
+    if (iconEl) iconEl.className = `bi ${visual.icon}`;
+
+    document.getElementById("selectedServiceTitle").textContent = service.name;
+    document.getElementById("selectedServiceDesc").textContent =
+        service.description || "Campus student support counter";
+
+    const dateInput = document.getElementById("appointmentDateInput");
+    if (dateInput) {
+        dateInput.min = getTodayDateString();
+        dateInput.value = "";
+    }
+
+    document.getElementById("slotsSubtitle").textContent =
+        "Pick a date to view available slots and remaining capacity.";
+    document.getElementById("slotProceedBar")?.classList.add("d-none");
+    showEmptyState(
+        "timeSlotsContainer",
+        "bi-calendar3",
+        "Select a date first",
+        "Choose a date on the left to load available appointment slots."
+    );
+
+    setBookingFeedback(null);
+    updateStepper(2);
+    showBookingStage("step23");
+
+    await loadAvailableDates(service.id);
+}
+
+/**
+ * Loads upcoming dates that have configured slots for the selected service.
+ */
+async function loadAvailableDates(serviceId) {
+    const container = document.getElementById("availableDatesContainer");
+    if (!container) return;
+
+    if (isPreviewMode()) {
+        const previewDates = window.previewDashboardData.availableDates || [];
+        renderDateChips(previewDates);
+        return;
+    }
+
+    container.innerHTML = `<span class="text-muted small">Checking available dates...</span>`;
+
+    try {
+        const response = await fetch(`/api/slots/dates?serviceId=${encodeURIComponent(serviceId)}`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (!response.ok) {
+            throw new Error("Unable to load dates");
+        }
+
+        const data = await response.json();
+        renderDateChips(data.dates || []);
+    } catch (error) {
+        container.innerHTML = `<span class="text-muted small">Could not load suggested dates. You can still pick a date above.</span>`;
+    }
+}
+
+function renderDateChips(dates) {
+    const container = document.getElementById("availableDatesContainer");
+    if (!container) return;
+
+    if (!dates || dates.length === 0) {
+        container.innerHTML = `<span class="text-muted small">No upcoming dates with open slots were found for this service.</span>`;
+        return;
+    }
+
+    container.innerHTML = dates
+        .map((dateStr) => {
+            const isActive = bookingState.date === dateStr;
+            return `
+                <button type="button"
+                        class="cq-date-chip ${isActive ? "active" : ""}"
+                        data-booking-date="${escapeHtml(dateStr)}">
+                    ${escapeHtml(formatDate(dateStr))}
+                </button>
+            `;
+        })
+        .join("");
+}
+
+/**
+ * Step 2 -> Step 3: Validate date (not in past) and fetch time slots.
+ */
+async function selectBookingDate(dateStr) {
+    if (!bookingState.service) return;
+
+    if (!dateStr) {
+        bookingState.date = "";
+        bookingState.slots = [];
+        bookingState.selectedSlot = null;
+        document.getElementById("slotProceedBar")?.classList.add("d-none");
+        return;
+    }
+
+    if (dateStr < getTodayDateString()) {
+        setBookingFeedback(
+            "error",
+            "Invalid Date",
+            "Past dates cannot be selected. Please choose today or an upcoming date."
+        );
+        const dateInput = document.getElementById("appointmentDateInput");
+        if (dateInput) dateInput.value = "";
+        return;
+    }
+
+    setBookingFeedback(null);
+    bookingState.date = dateStr;
+    bookingState.selectedSlot = null;
+
+    const dateInput = document.getElementById("appointmentDateInput");
+    if (dateInput) dateInput.value = dateStr;
+
+    document.querySelectorAll(".cq-date-chip").forEach((chip) => {
+        chip.classList.toggle("active", chip.dataset.bookingDate === dateStr);
+    });
+
+    document.getElementById("slotProceedBar")?.classList.add("d-none");
+    document.getElementById("slotsSubtitle").textContent =
+        `Available time slots for ${formatDate(dateStr)}`;
+    updateStepper(3);
+
+    await loadSlotsForDate(bookingState.service.id, dateStr);
+}
+
+/**
+ * Fetches slots and remaining capacity for a service and date.
+ */
+async function loadSlotsForDate(serviceId, dateStr) {
+    showLoading("timeSlotsContainer", "Loading available time slots...");
+
+    if (isPreviewMode()) {
+        bookingState.slots = window.previewDashboardData.sampleSlots || [];
+        renderTimeSlots(bookingState.slots);
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/api/slots?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(dateStr)}`,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load time slots");
+        }
+
+        bookingState.slots = data.slots || [];
+        renderTimeSlots(bookingState.slots);
+    } catch (error) {
+        showEmptyState(
+            "timeSlotsContainer",
+            "bi-exclamation-triangle",
+            "Unable to load time slots",
+            error.message || "Please try selecting another date."
+        );
+    }
+}
+
+/**
+ * Renders selectable time slot pill cards with availability and remaining capacity.
+ */
+function renderTimeSlots(slots) {
+    const container = document.getElementById("timeSlotsContainer");
+    if (!container) return;
+
+    if (!slots || slots.length === 0) {
+        showEmptyState(
+            "timeSlotsContainer",
+            "bi-clock",
+            "No slots available on this date",
+            "Please pick another date or choose one of the suggested available dates."
+        );
+        return;
+    }
+
+    const buttonsHtml = slots
+        .map((slot) => {
+            const isSelected =
+                bookingState.selectedSlot &&
+                Number(bookingState.selectedSlot.id) === Number(slot.id);
+
+            let statusText = "Available";
+            if (slot.already_booked) {
+                statusText = "Already booked";
+            } else if (slot.is_past) {
+                statusText = "Expired";
+            } else if (slot.remaining_capacity <= 0) {
+                statusText = "Full";
+            }
+
+            const capacityText = `${slot.remaining_capacity} of ${slot.capacity} left`;
+
+            return `
+                <button type="button"
+                        class="cq-slot-btn ${isSelected ? "selected" : ""}"
+                        data-slot-id="${escapeHtml(slot.id)}"
+                        ${slot.is_available ? "" : "disabled"}>
+                    <span class="cq-slot-time">
+                        ${escapeHtml(formatTimeSlot(slot.start_time, slot.end_time))}
+                    </span>
+                    <span class="cq-slot-meta">
+                        <span>${escapeHtml(statusText)}</span>
+                        <span>${escapeHtml(capacityText)}</span>
+                    </span>
+                </button>
+            `;
+        })
+        .join("");
+
+    container.innerHTML = `<div class="cq-slots-grid">${buttonsHtml}</div>`;
+}
+
+function selectTimeSlot(slotId) {
+    const slot = bookingState.slots.find((item) => Number(item.id) === Number(slotId));
+    if (!slot || !slot.is_available) return;
+
+    bookingState.selectedSlot = slot;
+    document.querySelectorAll(".cq-slot-btn").forEach((btn) => {
+        btn.classList.toggle("selected", Number(btn.dataset.slotId) === Number(slotId));
+    });
+
+    const summaryEl = document.getElementById("selectedSlotSummary");
+    if (summaryEl) {
+        summaryEl.textContent = `${formatDate(bookingState.date)} · ${formatTimeSlot(slot.start_time, slot.end_time)}`;
+    }
+    document.getElementById("slotProceedBar")?.classList.remove("d-none");
+}
+
+/**
+ * Step 3 -> Step 4: Display booking confirmation summary.
+ */
+function openConfirmationStep() {
+    if (!bookingState.service || !bookingState.date || !bookingState.selectedSlot) {
+        setBookingFeedback("error", "Incomplete Selection", "Please choose a service, date, and available time slot.");
+        return;
+    }
+
+    setBookingFeedback(null);
+    const studentName = window.currentUser?.full_name || "Student";
+    const studentRole = window.currentUser?.role || "student";
+
+    document.getElementById("confirmServiceName").textContent = bookingState.service.name;
+    document.getElementById("confirmDate").textContent = formatDate(bookingState.date);
+    document.getElementById("confirmTimeSlot").textContent = formatTimeSlot(
+        bookingState.selectedSlot.start_time,
+        bookingState.selectedSlot.end_time
+    );
+    document.getElementById("confirmStudentInfo").textContent = `${studentName} (${studentRole})`;
+
+    document.getElementById("confirmActionsRow")?.classList.remove("d-none");
+    document.getElementById("bookingSuccessActions")?.classList.add("d-none");
+
+    const confirmBtn = document.getElementById("confirmBookingBtn");
+    if (confirmBtn) {
+        if (isPreviewMode()) {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = `<i class="bi bi-lock me-1"></i> Disabled in Preview Mode`;
+            setBookingFeedback(
+                "info",
+                "Preview Mode Only",
+                "Appointment booking is disabled in preview mode so no fake data is written to Supabase. Log in as a student to book."
+            );
+        } else {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Confirm Booking`;
+        }
+    }
+
+    updateStepper(4);
+    showBookingStage("step4");
+}
+
+/**
+ * Submits the confirmed booking to POST /api/appointments.
+ */
+async function submitAppointmentBooking() {
+    if (isPreviewMode()) {
+        setBookingFeedback(
+            "info",
+            "Preview Mode",
+            "Booking is disabled in development preview mode."
+        );
+        return;
+    }
+
+    if (bookingState.isSubmitting || !bookingState.service || !bookingState.selectedSlot) {
+        return;
+    }
+
+    const confirmBtn = document.getElementById("confirmBookingBtn");
+    bookingState.isSubmitting = true;
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Booking...`;
+    }
+
+    try {
+        const response = await fetch("/api/appointments", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                serviceId: bookingState.service.id,
+                slotId: bookingState.selectedSlot.id
+            })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to complete booking");
+        }
+
+        setBookingFeedback(
+            "success",
+            "Appointment Confirmed!",
+            `Your appointment for ${bookingState.service.name} on ${formatDate(bookingState.date)} has been booked.`
+        );
+
+        document.getElementById("confirmActionsRow")?.classList.add("d-none");
+        document.getElementById("bookingSuccessActions")?.classList.remove("d-none");
+
+        // Refresh dashboard appointments, stats, and slot capacity
+        await Promise.all([
+            loadStudentDashboardData(),
+            loadSlotsForDate(bookingState.service.id, bookingState.date)
+        ]);
+    } catch (error) {
+        setBookingFeedback("error", "Booking Failed", error.message);
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Confirm Booking`;
+        }
+        // Refresh slots in case another student took the last spot
+        if (bookingState.service && bookingState.date) {
+            loadSlotsForDate(bookingState.service.id, bookingState.date);
+        }
+    } finally {
+        bookingState.isSubmitting = false;
+    }
+}
+
+// ==================== PHASE 5: CANCELLATION WORKFLOW ====================
+
+function openCancelModal(appointmentId) {
+    if (isPreviewMode()) {
+        setAppointmentNotice("info", "Cancellation is disabled in development preview mode.");
+        return;
+    }
+
+    const appt = allAppointmentsCache.find((item) => Number(item.id) === Number(appointmentId));
+    if (!appt || (appt.status || "").toLowerCase() !== "booked") {
+        setAppointmentNotice("error", "Only confirmed upcoming appointments can be cancelled.");
+        return;
+    }
+
+    pendingCancelAppointment = appt;
+    const detailsEl = document.getElementById("cancelModalDetails");
+    if (detailsEl) {
+        const dateLabel = appt.start_time ? formatDate(appt.start_time) : formatDate(appt.created_at);
+        const timeLabel = formatTimeSlot(appt.start_time, appt.end_time);
+        detailsEl.innerHTML = `
+            <span class="cq-detail-label">${escapeHtml(appt.service_name)}</span>
+            <span class="cq-detail-value">${escapeHtml(dateLabel)} · ${escapeHtml(timeLabel)}</span>
+        `;
+    }
+
+    const confirmBtn = document.getElementById("confirmCancelBtn");
+    if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Confirm Cancellation";
+    }
+
+    document.getElementById("cancelConfirmBackdrop")?.classList.remove("d-none");
+}
+
+function closeCancelModal() {
+    pendingCancelAppointment = null;
+    isCancellingAppointment = false;
+    document.getElementById("cancelConfirmBackdrop")?.classList.add("d-none");
+}
+
+async function confirmAppointmentCancellation() {
+    if (isPreviewMode() || isCancellingAppointment || !pendingCancelAppointment) {
+        return;
+    }
+
+    const apptId = pendingCancelAppointment.id;
+    const confirmBtn = document.getElementById("confirmCancelBtn");
+    isCancellingAppointment = true;
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Cancelling...";
+    }
+
+    try {
+        const response = await fetch(`/api/appointments/${encodeURIComponent(apptId)}`, {
+            method: "DELETE",
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to cancel appointment");
+        }
+
+        closeCancelModal();
+        setAppointmentNotice("success", "Appointment cancelled and slot capacity released.");
+
+        await loadStudentDashboardData();
+        if (bookingState.service && bookingState.date) {
+            await loadSlotsForDate(bookingState.service.id, bookingState.date);
+        }
+    } catch (error) {
+        closeCancelModal();
+        setAppointmentNotice("error", error.message || "Failed to cancel appointment.");
+    }
+}
+
+// ==================== DATA LOADERS ====================
+
 /**
  * Applies a dashboard payload (live or dev preview) to all UI widgets.
  */
@@ -388,19 +998,17 @@ function renderDashboardPayload(data) {
     }
     renderOverviewStats(data.stats || {});
 
+    allAppointmentsCache = data.allAppointments || [];
+
     renderAppointmentsTable(
         "upcomingAppointmentsContainer",
         data.upcomingAppointments || [],
         "No upcoming appointments",
-        "You have no upcoming appointments scheduled yet. Browse the services above to get started."
+        "You have no upcoming appointments scheduled yet. Browse the services above to get started.",
+        { showBookingDate: false, showCancelAction: true }
     );
 
-    renderAppointmentsTable(
-        "allAppointmentsContainer",
-        data.allAppointments || [],
-        "No appointment history",
-        "Your booked, completed, and cancelled appointments will appear here."
-    );
+    renderFilteredMyAppointments();
 
     renderQueueSection("queuePreviewContainer", data.queuePreview || null);
     renderQueueSection("queueDetailContainer", data.queuePreview || null);
@@ -421,24 +1029,26 @@ async function loadServices() {
 
         const services = await response.json();
         services.sort((a, b) => a.id - b.id);
+        servicesCatalog = services;
 
         const badge = document.getElementById("servicesCountBadge");
         if (badge) {
             badge.textContent = `${services.length} Service${services.length === 1 ? "" : "s"}`;
         }
 
-        renderServiceCards("servicesGrid", services);
-        renderServiceCards("bookingServicesGrid", services);
+        renderServiceCards("servicesGrid", services, "Book Appointment");
+        renderServiceCards("bookingServicesGrid", services, "Select Service");
         return true;
     } catch (error) {
         if (window.previewDashboardData?.services) {
             const previewServices = window.previewDashboardData.services;
+            servicesCatalog = previewServices;
             const badge = document.getElementById("servicesCountBadge");
             if (badge) {
                 badge.textContent = `${previewServices.length} Services`;
             }
-            renderServiceCards("servicesGrid", previewServices);
-            renderServiceCards("bookingServicesGrid", previewServices);
+            renderServiceCards("servicesGrid", previewServices, "Book Appointment");
+            renderServiceCards("bookingServicesGrid", previewServices, "Select Service");
             return true;
         }
 
@@ -522,32 +1132,24 @@ async function loadStudentDashboardData() {
 }
 
 /**
- * Refreshes only the appointments list (used by My Appointments Refresh button).
+ * Refreshes appointments using GET /api/appointments/my.
  */
 async function refreshAppointmentsOnly() {
     if (window.previewDashboardData) {
-        renderAppointmentsTable(
-            "allAppointmentsContainer",
-            window.previewDashboardData.allAppointments || [],
-            "No appointment history",
-            "Your booked, completed, and cancelled appointments will appear here."
-        );
+        allAppointmentsCache = window.previewDashboardData.allAppointments || [];
+        renderFilteredMyAppointments();
         return;
     }
 
     showLoading("allAppointmentsContainer", "Refreshing appointments...");
     try {
-        const response = await fetch("/api/student/appointments", {
+        const response = await fetch("/api/appointments/my", {
             headers: { Authorization: `Bearer ${token}` }
         });
         if (!response.ok) throw new Error("Failed to refresh appointments");
         const data = await response.json();
-        renderAppointmentsTable(
-            "allAppointmentsContainer",
-            data.appointments || [],
-            "No appointment history",
-            "Your booked, completed, and cancelled appointments will appear here."
-        );
+        allAppointmentsCache = data.appointments || [];
+        renderFilteredMyAppointments();
     } catch (error) {
         setErrorBanner("Unable to refresh appointments right now.");
     }
@@ -612,7 +1214,7 @@ function closeMobileSidebar() {
 }
 
 /**
- * Binds sidebar navigation, mobile drawer toggles, and action buttons.
+ * Binds sidebar navigation, booking wizard controls, cancellation dialog, and filters.
  */
 function setupEventListeners() {
     document.querySelectorAll(".cq-nav-item[data-section]").forEach((button) => {
@@ -634,17 +1236,80 @@ function setupEventListeners() {
     document.getElementById("dismissNoticeBtn")?.addEventListener("click", () => {
         document.getElementById("bookingPhaseNotice")?.classList.add("d-none");
     });
+    document.getElementById("dismissBookingFeedbackBtn")?.addEventListener("click", () => {
+        setBookingFeedback(null);
+    });
+    document.getElementById("dismissApptNoticeBtn")?.addEventListener("click", () => {
+        setAppointmentNotice(null, "");
+    });
 
     document.getElementById("retryDashboardBtn")?.addEventListener("click", loadAllDashboardData);
     document.getElementById("refreshAppointmentsBtn")?.addEventListener("click", refreshAppointmentsOnly);
     document.getElementById("refreshQueueBtn")?.addEventListener("click", refreshQueueOnly);
 
-    // Event delegation for dynamically rendered "Book Appointment" buttons
+    // Booking wizard controls
+    document.getElementById("resetBookingBtn")?.addEventListener("click", resetBookingWizard);
+    document.getElementById("changeServiceBtn")?.addEventListener("click", resetBookingWizard);
+    document.getElementById("bookAnotherBtn")?.addEventListener("click", resetBookingWizard);
+
+    document.getElementById("appointmentDateInput")?.addEventListener("change", (event) => {
+        selectBookingDate(event.target.value);
+    });
+
+    document.getElementById("proceedToConfirmBtn")?.addEventListener("click", openConfirmationStep);
+    document.getElementById("backToSlotsBtn")?.addEventListener("click", () => {
+        setBookingFeedback(null);
+        updateStepper(3);
+        showBookingStage("step23");
+    });
+    document.getElementById("confirmBookingBtn")?.addEventListener("click", submitAppointmentBooking);
+
+    // My Appointments status filter pills
+    document.querySelectorAll("[data-appt-filter]").forEach((pill) => {
+        pill.addEventListener("click", () => {
+            currentAppointmentFilter = pill.dataset.apptFilter || "all";
+            document.querySelectorAll("[data-appt-filter]").forEach((btn) => {
+                btn.classList.toggle("active", btn === pill);
+            });
+            renderFilteredMyAppointments();
+        });
+    });
+
+    // Cancellation confirmation modal
+    document.getElementById("closeCancelModalBtn")?.addEventListener("click", closeCancelModal);
+    document.getElementById("keepAppointmentBtn")?.addEventListener("click", closeCancelModal);
+    document.getElementById("confirmCancelBtn")?.addEventListener("click", confirmAppointmentCancellation);
+    document.getElementById("cancelConfirmBackdrop")?.addEventListener("click", (event) => {
+        if (event.target.id === "cancelConfirmBackdrop") {
+            closeCancelModal();
+        }
+    });
+
+    // Event delegation for dynamically rendered service, date chip, slot, and cancel buttons
     document.addEventListener("click", (event) => {
         const bookBtn = event.target.closest(".cq-book-trigger");
         if (bookBtn) {
-            const serviceName = bookBtn.dataset.serviceName || "College Service";
-            showBookingNotice(serviceName);
+            const serviceId = bookBtn.dataset.serviceId;
+            switchSection("book-appointment");
+            selectServiceForBooking(serviceId);
+            return;
+        }
+
+        const dateChip = event.target.closest(".cq-date-chip");
+        if (dateChip) {
+            selectBookingDate(dateChip.dataset.bookingDate);
+            return;
+        }
+
+        const slotBtn = event.target.closest(".cq-slot-btn");
+        if (slotBtn && !slotBtn.disabled) {
+            selectTimeSlot(slotBtn.dataset.slotId);
+            return;
+        }
+
+        const cancelBtn = event.target.closest(".cq-cancel-trigger");
+        if (cancelBtn && !cancelBtn.disabled) {
+            openCancelModal(cancelBtn.dataset.appointmentId);
         }
     });
 }
@@ -680,9 +1345,14 @@ function initStudentDashboard(user) {
         if (notice && title && text) {
             title.textContent = "Development Preview Mode";
             text.textContent =
-                "Showing sample read-only UI data. Authentication, RBAC, and API routes remain enforced for normal sessions.";
+                "Showing sample read-only UI data. Booking and cancellation actions are disabled in preview mode.";
             notice.classList.remove("d-none");
         }
+    }
+
+    const dateInput = document.getElementById("appointmentDateInput");
+    if (dateInput) {
+        dateInput.min = getTodayDateString();
     }
 
     renderStudentProfile(user);
