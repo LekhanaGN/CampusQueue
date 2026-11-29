@@ -1,0 +1,10 @@
+e9791a0 | Author: Hamsini | Email: hamsini006@gmail.com | Committer: Hamsini | implement appointment booking
+947851b | Author: HamsiniKs | Email: hamsini006@gmail.com | Committer: GitHub | Merge pull request #4 from LekhanaGN/feature/student-dashboard
+4c64588 | Author: Hamsini | Email: hamsini006@gmail.com | Committer: Hamsini | implemented stduent dashboard
+0d4ad59 | Author: LEKHANA GN | Email: lekh0509sc@gmail.com | Committer: GitHub | Merge pull request #3 from LekhanaGN/feat/authentication
+09956e5 | Author: LekhanaGN | Email: lekh0509sc@gmail.com | Committer: LekhanaGN | feat: implement Supabase authentication and role-based access
+ac1afca | Author: LekhanaGN | Email: lekh0509sc@gmail.com | Committer: LekhanaGN | user authentication
+fe87331 | Author: LEKHANA GN | Email: lekh0509sc@gmail.com | Committer: GitHub | Merge pull request #2 from LekhanaGN/feat/database
+2107da6 | Author: LekhanaGN | Email: lekh0509sc@gmail.com | Committer: LekhanaGN | feat: setup Supabase database and backend connection
+d45885f | Author: LEKHANA GN | Email: lekh0509sc@gmail.com | Committer: GitHub | Merge pull request #1 from LekhanaGN/feat/project-setup
+3f33967 | Author: LekhanaGN | Email: lekh0509sc@gmail.com | Committer: LekhanaGN | feat: setup Express server and Socket.IO
