@@ -198,5 +198,8 @@ router.get("/queue", async (req, res) => {
     }
 });
 
+router.fetchStudentAppointments = fetchStudentAppointments;
+router.formatAppointment = formatAppointment;
+
 module.exports = router;
 

@@ -10,9 +10,11 @@ const io = new Server(server);
 app.use(express.json());
 const authRoutes = require("./routes/auth");
 const studentRoutes = require("./routes/student");
+const appointmentRoutes = require("./routes/appointments");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/student", studentRoutes);
+app.use("/api", appointmentRoutes);
 app.use(express.static("public"));
 
 io.on("connection", (socket) => {
@@ -54,6 +56,8 @@ app.get("/api/dev/student-preview", (req, res) => {
 
     const now = Date.now();
     const today = new Date().toISOString().split("T")[0];
+    const tomorrow = new Date(now + 86400000).toISOString().split("T")[0];
+    const dayAfter = new Date(now + 2 * 86400000).toISOString().split("T")[0];
 
     res.json({
         preview: true,
@@ -96,6 +100,42 @@ app.get("/api/dev/student-preview", (req, res) => {
                 description: "Meet faculty members",
                 avg_service_time: 15,
                 is_active: true
+            }
+        ],
+        availableDates: [tomorrow, dayAfter],
+        sampleSlots: [
+            {
+                id: 901,
+                start_time: `${tomorrow}T09:30:00.000Z`,
+                end_time: `${tomorrow}T10:00:00.000Z`,
+                capacity: 5,
+                booked_count: 2,
+                remaining_capacity: 3,
+                is_past: false,
+                already_booked: false,
+                is_available: true
+            },
+            {
+                id: 902,
+                start_time: `${tomorrow}T10:30:00.000Z`,
+                end_time: `${tomorrow}T11:00:00.000Z`,
+                capacity: 5,
+                booked_count: 5,
+                remaining_capacity: 0,
+                is_past: false,
+                already_booked: false,
+                is_available: false
+            },
+            {
+                id: 903,
+                start_time: `${tomorrow}T14:00:00.000Z`,
+                end_time: `${tomorrow}T14:30:00.000Z`,
+                capacity: 5,
+                booked_count: 1,
+                remaining_capacity: 4,
+                is_past: false,
+                already_booked: false,
+                is_available: true
             }
         ],
         upcomingAppointments: [
