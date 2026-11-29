@@ -1,15 +1,420 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Student Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CampusQueue — Student Dashboard</title>
+
+    <!-- Bootstrap 5 CSS & Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet">
+
+    <!-- Editorial Typography: DM Serif Display + DM Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=DM+Serif+Display&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/student-dashboard.css">
 </head>
 <body data-role="student">
 
-    <h1>Student Dashboard</h1>
-    <h3 id="welcome"></h3>
+    <!-- Mobile Top Header -->
+    <header class="cq-mobile-header d-lg-none">
+        <button id="sidebarToggleBtn"
+                class="cq-icon-btn"
+                type="button"
+                aria-label="Open navigation menu">
+            <i class="bi bi-list"></i>
+        </button>
+        <span class="cq-brand-name">CampusQueue</span>
+        <span id="mobileAvatar" class="cq-avatar-pill cq-avatar-sm">ST</span>
+    </header>
 
-    <button onclick="logout()">Logout</button>
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="cq-sidebar-backdrop"></div>
+
+    <div class="cq-app-shell">
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="cq-sidebar" aria-label="Student navigation">
+            <div class="cq-sidebar-top">
+                <div class="cq-brand">
+                    <div class="cq-brand-mark" aria-hidden="true">
+                        <i class="bi bi-layers"></i>
+                    </div>
+                    <div>
+                        <div class="cq-brand-name">CampusQueue</div>
+                        <div class="cq-brand-subtitle">Student Portal</div>
+                    </div>
+                    <button id="sidebarCloseBtn"
+                            class="cq-icon-btn d-lg-none ms-auto"
+                            type="button"
+                            aria-label="Close navigation menu">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <nav class="cq-nav">
+                    <button class="cq-nav-item active"
+                            type="button"
+                            data-section="overview"
+                            aria-current="page">
+                        <i class="bi bi-grid"></i>
+                        <span>Overview</span>
+                    </button>
+                    <button class="cq-nav-item"
+                            type="button"
+                            data-section="book-appointment">
+                        <i class="bi bi-calendar-plus"></i>
+                        <span>Book Appointment</span>
+                    </button>
+                    <button class="cq-nav-item"
+                            type="button"
+                            data-section="my-appointments">
+                        <i class="bi bi-calendar2-check"></i>
+                        <span>My Appointments</span>
+                    </button>
+                    <button class="cq-nav-item"
+                            type="button"
+                            data-section="queue-status">
+                        <i class="bi bi-ticket-perforated"></i>
+                        <span>Queue Status</span>
+                    </button>
+                    <button class="cq-nav-item"
+                            type="button"
+                            data-section="my-profile">
+                        <i class="bi bi-person"></i>
+                        <span>My Profile</span>
+                    </button>
+                </nav>
+            </div>
+
+            <div class="cq-sidebar-footer">
+                <div class="cq-sidebar-user">
+                    <span id="sidebarAvatar" class="cq-avatar-pill">ST</span>
+                    <div class="cq-sidebar-user-info">
+                        <div id="sidebarUserName" class="cq-sidebar-user-name">Loading...</div>
+                        <div id="sidebarUserRole" class="cq-sidebar-user-role">Student</div>
+                    </div>
+                </div>
+                <button class="cq-nav-item cq-logout-btn"
+                        type="button"
+                        onclick="logout()">
+                    <i class="bi bi-box-arrow-left"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="cq-main">
+            <div class="cq-container">
+
+                <!-- Global Error Banner -->
+                <div id="dashboardError" class="cq-alert d-none" role="alert">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-exclamation-circle"></i>
+                        <span id="dashboardErrorText">Unable to load dashboard data.</span>
+                    </div>
+                    <button id="retryDashboardBtn"
+                            type="button"
+                            class="btn cq-btn-outline btn-sm">
+                        Retry
+                    </button>
+                </div>
+
+                <!-- Phase Notice Banner (shown when clicking Book Appointment on overview) -->
+                <div id="bookingPhaseNotice" class="cq-notice d-none" role="status">
+                    <div class="d-flex align-items-start gap-2">
+                        <i class="bi bi-info-circle mt-1"></i>
+                        <div>
+                            <strong id="bookingNoticeTitle">Appointment Booking Coming Soon</strong>
+                            <p id="bookingNoticeText" class="mb-0"></p>
+                        </div>
+                    </div>
+                    <button id="dismissNoticeBtn"
+                            type="button"
+                            class="cq-icon-btn"
+                            aria-label="Dismiss notice">
+                        <i class="bi bi-x"></i>
+                    </button>
+                </div>
+
+                <!-- ==================== OVERVIEW SECTION ==================== -->
+                <section id="section-overview" class="cq-section">
+
+                    <!-- Welcome Card -->
+                    <div class="cq-welcome-card">
+                        <div class="cq-welcome-copy">
+                            <p id="todayDate" class="cq-eyebrow">Campus Overview</p>
+                            <h1 id="greetingHeading" class="cq-serif-heading">
+                                Good morning, Student
+                            </h1>
+                            <p class="cq-welcome-subtitle">
+                                Track your upcoming campus visits, check active queue tokens,
+                                and browse college office services in one calm workspace.
+                            </p>
+                        </div>
+                        <div class="cq-profile-chip">
+                            <span id="welcomeAvatar" class="cq-avatar-pill cq-avatar-lg">ST</span>
+                            <div>
+                                <div id="welcomeProfileName" class="cq-profile-chip-name">Loading...</div>
+                                <div class="cq-profile-chip-meta">
+                                    <span id="welcomeProfileRole" class="cq-role-badge">Student</span>
+                                    <span id="welcomeMemberSince" class="cq-meta-dot">Member</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Overview Statistics -->
+                    <div class="row g-3 g-md-4 cq-block">
+                        <div class="col-12 col-md-4">
+                            <div class="cq-stat-card cq-pastel-peach">
+                                <div class="cq-stat-top">
+                                    <span class="cq-stat-label">Upcoming Appointments</span>
+                                    <span class="cq-stat-icon">
+                                        <i class="bi bi-calendar-event"></i>
+                                    </span>
+                                </div>
+                                <div id="statUpcoming" class="cq-stat-value">—</div>
+                                <div id="statUpcomingHint" class="cq-stat-hint">
+                                    Loading schedule...
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <div class="cq-stat-card cq-pastel-lavender">
+                                <div class="cq-stat-top">
+                                    <span class="cq-stat-label">Active Queue Tokens</span>
+                                    <span class="cq-stat-icon">
+                                        <i class="bi bi-ticket"></i>
+                                    </span>
+                                </div>
+                                <div id="statTokens" class="cq-stat-value">—</div>
+                                <div id="statTokensHint" class="cq-stat-hint">
+                                    Checking live queue...
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <div class="cq-stat-card cq-pastel-pink">
+                                <div class="cq-stat-top">
+                                    <span class="cq-stat-label">Completed Appointments</span>
+                                    <span class="cq-stat-icon">
+                                        <i class="bi bi-check2-circle"></i>
+                                    </span>
+                                </div>
+                                <div id="statCompleted" class="cq-stat-value">—</div>
+                                <div id="statCompletedHint" class="cq-stat-hint">
+                                    Loading history...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Available College Services -->
+                    <div class="cq-block">
+                        <div class="cq-section-header">
+                            <div>
+                                <h2 class="cq-section-title">Available College Services</h2>
+                                <p class="cq-section-subtitle">
+                                    Select a campus counter to review service details or prepare a booking.
+                                </p>
+                            </div>
+                            <span id="servicesCountBadge" class="cq-pill-tag">4 Services</span>
+                        </div>
+
+                        <div id="servicesGrid" class="row g-3 g-md-4">
+                            <!-- Populated dynamically via /api/services -->
+                        </div>
+                    </div>
+
+                    <!-- Upcoming Appointments + Queue Status Preview -->
+                    <div class="row g-4 cq-block">
+                        <div class="col-12 col-xl-7">
+                            <div class="cq-panel h-100">
+                                <div class="cq-panel-header">
+                                    <div>
+                                        <h2 class="cq-section-title">Upcoming Appointments</h2>
+                                        <p class="cq-section-subtitle">
+                                            Your scheduled campus visits
+                                        </p>
+                                    </div>
+                                    <button type="button"
+                                            class="btn cq-btn-ghost btn-sm"
+                                            data-jump-section="my-appointments">
+                                        View all <i class="bi bi-arrow-right ms-1"></i>
+                                    </button>
+                                </div>
+                                <div id="upcomingAppointmentsContainer">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-xl-5">
+                            <div class="cq-panel h-100">
+                                <div class="cq-panel-header">
+                                    <div>
+                                        <h2 class="cq-section-title">Queue Status Preview</h2>
+                                        <p class="cq-section-subtitle">
+                                            Live token tracking
+                                        </p>
+                                    </div>
+                                    <button type="button"
+                                            class="btn cq-btn-ghost btn-sm"
+                                            data-jump-section="queue-status">
+                                        Details <i class="bi bi-arrow-right ms-1"></i>
+                                    </button>
+                                </div>
+                                <div id="queuePreviewContainer">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== BOOK APPOINTMENT SECTION ==================== -->
+                <section id="section-book-appointment" class="cq-section d-none">
+                    <div class="cq-page-header">
+                        <div>
+                            <p class="cq-eyebrow">Appointments</p>
+                            <h1 class="cq-serif-heading">Book an Appointment</h1>
+                            <p class="cq-welcome-subtitle mb-0">
+                                Browse active college services. Time-slot selection and online booking
+                                will be enabled in the next project phase.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="cq-notice mb-4">
+                        <div class="d-flex align-items-start gap-2">
+                            <i class="bi bi-calendar2-week mt-1"></i>
+                            <div>
+                                <strong>Phase 5 Preview</strong>
+                                <p class="mb-0">
+                                    Appointment slot booking is scheduled for the next phase.
+                                    Services shown below are loaded live from Supabase.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="bookingServicesGrid" class="row g-3 g-md-4">
+                        <!-- Mirrors services loaded from /api/services -->
+                    </div>
+                </section>
+
+                <!-- ==================== MY APPOINTMENTS SECTION ==================== -->
+                <section id="section-my-appointments" class="cq-section d-none">
+                    <div class="cq-page-header">
+                        <div>
+                            <p class="cq-eyebrow">Schedule</p>
+                            <h1 class="cq-serif-heading">My Appointments</h1>
+                            <p class="cq-welcome-subtitle mb-0">
+                                Complete record of your booked, completed, and cancelled appointments.
+                            </p>
+                        </div>
+                        <button id="refreshAppointmentsBtn"
+                                type="button"
+                                class="btn cq-btn-outline">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                        </button>
+                    </div>
+
+                    <div class="cq-panel">
+                        <div id="allAppointmentsContainer">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== QUEUE STATUS SECTION ==================== -->
+                <section id="section-queue-status" class="cq-section d-none">
+                    <div class="cq-page-header">
+                        <div>
+                            <p class="cq-eyebrow">Live Queue</p>
+                            <h1 class="cq-serif-heading">Queue Status</h1>
+                            <p class="cq-welcome-subtitle mb-0">
+                                Check your active token number, current serving counter, and estimated wait time.
+                            </p>
+                        </div>
+                        <button id="refreshQueueBtn"
+                                type="button"
+                                class="btn cq-btn-outline">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                        </button>
+                    </div>
+
+                    <div class="cq-panel">
+                        <div id="queueDetailContainer">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== MY PROFILE SECTION ==================== -->
+                <section id="section-my-profile" class="cq-section d-none">
+                    <div class="cq-page-header">
+                        <div>
+                            <p class="cq-eyebrow">Account</p>
+                            <h1 class="cq-serif-heading">My Profile</h1>
+                            <p class="cq-welcome-subtitle mb-0">
+                                Student account details retrieved from your Supabase profile.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="cq-panel cq-profile-panel">
+                        <div class="cq-profile-banner">
+                            <span id="profileSectionAvatar" class="cq-avatar-pill cq-avatar-xl">ST</span>
+                            <div>
+                                <h2 id="profileNameHeading" class="cq-section-title mb-1">Loading...</h2>
+                                <span id="profileRoleBadge" class="cq-role-badge">Student</span>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mt-2">
+                            <div class="col-12 col-md-6">
+                                <div class="cq-detail-tile">
+                                    <span class="cq-detail-label">Full Name</span>
+                                    <span id="profileFullName" class="cq-detail-value">—</span>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="cq-detail-tile">
+                                    <span class="cq-detail-label">Account Role</span>
+                                    <span id="profileRole" class="cq-detail-value">—</span>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="cq-detail-tile">
+                                    <span class="cq-detail-label">Student Profile ID</span>
+                                    <span id="profileId" class="cq-detail-value cq-mono">—</span>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="cq-detail-tile">
+                                    <span class="cq-detail-label">Member Since</span>
+                                    <span id="profileCreatedAt" class="cq-detail-value">—</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
 
     <script src="/js/dashboard.js"></script>
+    <script src="/js/student-dashboard.js"></script>
 </body>
 </html>
