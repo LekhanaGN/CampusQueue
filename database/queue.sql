@@ -26,13 +26,9 @@ FOR INSERT
 TO authenticated
 WITH CHECK (student_id = auth.uid());
 
--- Students may update (e.g., cancel) only their own waiting entry
-CREATE POLICY "Students update own queue entries"
-ON public.queue
-FOR UPDATE
-TO authenticated
-USING (student_id = auth.uid())
-WITH CHECK (student_id = auth.uid());
+-- Students do not receive a direct UPDATE policy. Cancellation is handled
+-- only by the cancel_queue_token RPC below.
+DROP POLICY IF EXISTS "Students update own queue entries" ON public.queue;
 
 -- ----------------------------------------------------------------
 -- 2. PARTIAL UNIQUE INDEX – prevents duplicate active tokens
@@ -43,6 +39,24 @@ WITH CHECK (student_id = auth.uid());
 CREATE UNIQUE INDEX IF NOT EXISTS unique_active_queue_token
   ON public.queue (student_id, service_id, queue_date)
   WHERE status IN ('waiting', 'serving');
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM public.queue
+        WHERE status = 'serving'
+        GROUP BY service_id, queue_date
+        HAVING COUNT(*) > 1
+    ) THEN
+        RAISE EXCEPTION 'Cannot add serving-token unique index: duplicate serving rows exist';
+    END IF;
+END;
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS unique_serving_queue_token
+ON public.queue (service_id, queue_date)
+WHERE status = 'serving';
 
 -- ----------------------------------------------------------------
 -- 3. RPC: book_queue_token
@@ -226,6 +240,86 @@ BEGIN
     RETURN v_result;
 END;
 $$;
+
+-- Secure cancellation for the authenticated student. The advisory lock makes
+-- cancellation serialize with queue joining and staff Call Next operations.
+CREATE OR REPLACE FUNCTION public.cancel_queue_token(
+    p_queue_id BIGINT
+)
+RETURNS public.queue
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_student_id UUID := auth.uid();
+    v_role TEXT;
+    v_token public.queue;
+    v_service_id INT;
+    v_queue_date DATE;
+BEGIN
+    IF v_student_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication required';
+    END IF;
+
+    SELECT role INTO v_role
+    FROM public.profiles
+    WHERE id = v_student_id;
+
+    IF v_role IS DISTINCT FROM 'student' THEN
+        RAISE EXCEPTION 'Only students can cancel queue tokens';
+    END IF;
+
+    SELECT service_id, queue_date
+    INTO v_service_id, v_queue_date
+    FROM public.queue
+    WHERE id = p_queue_id
+      AND student_id = v_student_id;
+
+    IF v_service_id IS NULL THEN
+        RAISE EXCEPTION 'Queue token not found';
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtext(v_service_id::TEXT || '_' || v_queue_date::TEXT)
+    );
+
+    SELECT *
+    INTO v_token
+    FROM public.queue
+    WHERE id = p_queue_id
+      AND student_id = v_student_id
+    FOR UPDATE;
+
+    IF v_token IS NULL THEN
+        RAISE EXCEPTION 'Queue token not found';
+    END IF;
+
+    IF v_token.status = 'serving' THEN
+        RAISE EXCEPTION 'Cannot cancel a token that is currently being served';
+    END IF;
+
+    IF v_token.status <> 'waiting' THEN
+        RAISE EXCEPTION 'Token is not waiting';
+    END IF;
+
+    UPDATE public.queue
+    SET status = 'cancelled'
+    WHERE id = v_token.id
+      AND student_id = v_student_id
+      AND status = 'waiting'
+    RETURNING * INTO v_token;
+
+    IF v_token IS NULL THEN
+        RAISE EXCEPTION 'Queue token could not be cancelled';
+    END IF;
+
+    RETURN v_token;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.cancel_queue_token(BIGINT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_queue_token(BIGINT) TO authenticated;
 
 COMMIT;
 

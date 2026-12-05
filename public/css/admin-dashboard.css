@@ -1,0 +1,18 @@
+.cq-admin-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:24px; }
+.cq-admin-panel { background:#fff; border:1px solid var(--cq-border); border-radius:20px; box-shadow:var(--cq-shadow); padding:22px; }
+.cq-admin-panel canvas { max-height:280px; }
+.cq-form-control { border-radius:12px; border-color:var(--cq-border); }
+.cq-btn-primary { border:1px solid var(--cq-ink); border-radius:999px; background:var(--cq-ink); color:#fff; padding:9px 16px; }
+.cq-admin-table-wrap { overflow-x:auto; }
+.cq-admin-table-wrap table { min-width:760px; margin-bottom:0; }
+.cq-admin-table-wrap th { color:var(--cq-muted); font-size:.76rem; text-transform:uppercase; border-bottom:1px solid var(--cq-border); }
+.cq-admin-table-wrap td { border-color:var(--cq-border); vertical-align:middle; }
+.cq-status-pill { display:inline-flex; border-radius:999px; padding:5px 10px; font-size:.76rem; font-weight:700; text-transform:capitalize; background:var(--cq-lavender); }
+.cq-status-completed { background:#ddece2; }
+.cq-status-cancelled,.cq-status-skipped { background:var(--cq-pink); }
+.cq-admin-service-card { height:100%; background:#fff; border:1px solid var(--cq-border); border-radius:20px; padding:20px; }
+.cq-service-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.cq-admin-search-card { border:1px solid var(--cq-border); border-radius:16px; padding:16px; background:var(--cq-cream); }
+.cq-admin-empty { text-align:center; color:var(--cq-muted); padding:32px 12px; }
+.cq-admin-form-grid { display:grid; grid-template-columns:1fr; gap:12px; }
+@media (max-width:767px) { .cq-admin-heading { align-items:flex-start; flex-direction:column; } }

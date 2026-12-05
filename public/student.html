@@ -126,6 +126,11 @@
                     </button>
                 </div>
 
+                <div id="realtimeStatus" class="cq-realtime-status cq-realtime-offline" role="status">
+                    <span class="cq-realtime-dot"></span>
+                    <span id="realtimeStatusText">Realtime offline</span>
+                </div>
+
                 <!-- Phase Notice Banner (shown when clicking Book Appointment on overview) -->
                 <div id="bookingPhaseNotice" class="cq-notice d-none" role="status">
                     <div class="d-flex align-items-start gap-2">
@@ -746,6 +751,8 @@
         </div>
     </div>
 
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/realtime-client.js"></script>
     <script src="/js/dashboard.js"></script>
     <script src="/js/student-dashboard.js"></script>
 </body>

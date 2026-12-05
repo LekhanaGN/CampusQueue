@@ -28,3 +28,29 @@ label {
 a {
     text-decoration: none;
 }
+
+.cq-login-body {
+    background: #FFF9F1;
+}
+
+.cq-login-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #382D2C;
+    font-family: "DM Serif Display", Georgia, serif;
+    font-size: 1.25rem;
+    margin-bottom: 18px;
+}
+
+.cq-login-heading {
+    font-family: "DM Serif Display", Georgia, serif;
+    color: #382D2C;
+}
+
+.cq-login-button {
+    border-radius: 999px;
+    background: #382D2C;
+    color: #FFFFFF;
+}
