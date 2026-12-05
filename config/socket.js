@@ -65,6 +65,13 @@ function initializeSocketServer(io) {
                         .eq("service_id", serviceId)
                         .maybeSingle();
                     authorized = !error && Boolean(data);
+                } else if (user.role === "admin") {
+                    const { data, error } = await socket.data.supabase
+                        .from("services")
+                        .select("id")
+                        .eq("id", serviceId)
+                        .maybeSingle();
+                    authorized = !error && Boolean(data);
                 }
 
                 if (!authorized) {

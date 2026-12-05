@@ -1,15 +1,127 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Admin Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CampusQueue — Admin Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/student-dashboard.css">
+    <link rel="stylesheet" href="/css/admin-dashboard.css">
 </head>
 <body data-role="admin">
+    <header class="cq-mobile-header d-lg-none">
+        <button id="sidebarToggleBtn" class="cq-icon-btn" type="button" aria-label="Open navigation"><i class="bi bi-list"></i></button>
+        <span class="cq-brand-name">CampusQueue</span>
+        <span id="mobileAvatar" class="cq-avatar-pill cq-avatar-sm">AD</span>
+    </header>
+    <div id="sidebarBackdrop" class="cq-sidebar-backdrop"></div>
 
-    <h1>Admin Dashboard</h1>
-    <h3 id="welcome"></h3>
+    <div class="cq-app-shell">
+        <aside id="sidebar" class="cq-sidebar" aria-label="Admin navigation">
+            <div class="cq-sidebar-top">
+                <div class="cq-brand">
+                    <div class="cq-brand-mark"><i class="bi bi-shield-check"></i></div>
+                    <div><div class="cq-brand-name">CampusQueue</div><div class="cq-brand-subtitle">Admin Portal</div></div>
+                    <button id="sidebarCloseBtn" class="cq-icon-btn d-lg-none ms-auto" type="button"><i class="bi bi-x-lg"></i></button>
+                </div>
+                <nav class="cq-nav">
+                    <button class="cq-nav-item active" type="button" data-section="overview"><i class="bi bi-grid"></i><span>Overview</span></button>
+                    <button class="cq-nav-item" type="button" data-section="students"><i class="bi bi-mortarboard"></i><span>Students</span></button>
+                    <button class="cq-nav-item" type="button" data-section="staff"><i class="bi bi-people"></i><span>Staff</span></button>
+                    <button class="cq-nav-item" type="button" data-section="services"><i class="bi bi-building"></i><span>Services</span></button>
+                    <button class="cq-nav-item" type="button" data-section="appointments"><i class="bi bi-calendar2-check"></i><span>Appointments</span></button>
+                    <button class="cq-nav-item" type="button" data-section="queues"><i class="bi bi-ticket-perforated"></i><span>Queues</span></button>
+                    <button class="cq-nav-item" type="button" data-section="analytics"><i class="bi bi-bar-chart"></i><span>Analytics</span></button>
+                    <button class="cq-nav-item" type="button" data-section="profile"><i class="bi bi-person"></i><span>Profile</span></button>
+                </nav>
+            </div>
+            <div class="cq-sidebar-footer">
+                <div class="cq-sidebar-user">
+                    <span id="sidebarAvatar" class="cq-avatar-pill">AD</span>
+                    <div class="cq-sidebar-user-info"><div id="sidebarUserName" class="cq-sidebar-user-name">Loading...</div><div class="cq-sidebar-user-role">Admin</div></div>
+                </div>
+                <button class="cq-nav-item cq-logout-btn" type="button" onclick="logout()"><i class="bi bi-box-arrow-left"></i><span>Logout</span></button>
+            </div>
+        </aside>
 
-    <button onclick="logout()">Logout</button>
+        <main class="cq-main">
+            <div class="cq-container">
+                <div id="realtimeStatus" class="cq-realtime-status cq-realtime-offline" role="status"><span class="cq-realtime-dot"></span><span id="realtimeStatusText">Realtime offline</span></div>
+                <div id="adminError" class="cq-alert d-none" role="alert"><span id="adminErrorText">Unable to load admin data.</span><button id="adminRetryBtn" class="btn cq-btn-outline btn-sm" type="button">Retry</button></div>
 
+                <section id="section-overview" class="cq-section">
+                    <div class="cq-welcome-card">
+                        <div><p id="todayDate" class="cq-eyebrow">Admin Overview</p><h1 id="adminGreetingHeading" class="cq-serif-heading">Good morning</h1><p class="cq-welcome-subtitle">Monitor campus services, appointments and queues.</p></div>
+                        <div class="cq-profile-chip"><span id="welcomeAvatar" class="cq-avatar-pill cq-avatar-lg">AD</span><div><div id="welcomeProfileName" class="cq-profile-chip-name">Loading...</div><div><span class="cq-role-badge">Admin</span></div></div></div>
+                    </div>
+                    <div class="row g-3 g-md-4 cq-block" id="adminStatsGrid"></div>
+                    <div class="row g-3 g-md-4 cq-block">
+                        <div class="col-12 col-lg-6"><article class="cq-admin-panel"><h2 class="cq-section-title">Recent queue activity</h2><div id="recentQueueContainer"></div></article></div>
+                        <div class="col-12 col-lg-6"><article class="cq-admin-panel"><h2 class="cq-section-title">Upcoming appointments</h2><div id="upcomingAppointmentsContainer"></article></div>
+                        <div class="col-12"><article class="cq-admin-panel"><h2 class="cq-section-title">Service overview</h2><div id="serviceOverviewContainer"></div></article></div>
+                        <div class="col-12"><article class="cq-admin-panel"><h2 class="cq-section-title">Weekly queue activity</h2><canvas id="overviewWeeklyChart"></canvas></article></div>
+                    </div>
+                </section>
+
+                <section id="section-students" class="cq-section d-none">
+                    <div class="cq-admin-heading"><div><p class="cq-eyebrow">Accounts</p><h2 class="cq-serif-heading">Students</h2></div><button id="refreshStudentsBtn" class="btn cq-btn-outline" type="button"><i class="bi bi-arrow-clockwise"></i> Refresh</button></div>
+                    <div class="cq-admin-panel mb-3"><label for="studentSearch" class="form-label">Search by name</label><input id="studentSearch" class="form-control cq-form-control" type="search" placeholder="Student name"></div>
+                    <div id="studentsContainer"></div>
+                    <div class="d-flex justify-content-end gap-2 mt-3"><button id="studentsPrevBtn" class="btn cq-btn-outline" type="button">Previous</button><button id="studentsNextBtn" class="btn cq-btn-outline" type="button">Next</button></div>
+                </section>
+
+                <section id="section-staff" class="cq-section d-none">
+                    <div class="cq-admin-heading"><div><p class="cq-eyebrow">Team</p><h2 class="cq-serif-heading">Staff</h2></div><button id="refreshStaffBtn" class="btn cq-btn-outline" type="button"><i class="bi bi-arrow-clockwise"></i> Refresh</button></div>
+                    <div class="cq-admin-panel mb-3"><label for="staffSearch" class="form-label">Search staff</label><input id="staffSearch" class="form-control cq-form-control" type="search" placeholder="Staff name"></div>
+                    <div id="staffContainer"></div>
+                </section>
+
+                <section id="section-services" class="cq-section d-none">
+                    <div class="cq-admin-heading"><div><p class="cq-eyebrow">Campus configuration</p><h2 class="cq-serif-heading">Services</h2></div><button id="addServiceBtn" class="btn cq-btn-primary" type="button"><i class="bi bi-plus-lg"></i> Add Service</button></div>
+                    <div id="servicesContainer"></div>
+                </section>
+
+                <section id="section-appointments" class="cq-section d-none">
+                    <div class="cq-admin-heading"><div><p class="cq-eyebrow">Schedule</p><h2 class="cq-serif-heading">Appointments</h2></div><button id="refreshAppointmentsBtn" class="btn cq-btn-outline" type="button"><i class="bi bi-arrow-clockwise"></i> Refresh</button></div>
+                    <div class="cq-admin-panel mb-3">
+                        <div class="row g-3"><div class="col-md-4"><label class="form-label" for="appointmentServiceFilter">Service</label><select id="appointmentServiceFilter" class="form-select cq-form-control"></select></div><div class="col-md-4"><label class="form-label" for="appointmentDateFilter">Date</label><input id="appointmentDateFilter" type="date" class="form-control cq-form-control"></div><div class="col-md-4"><label class="form-label" for="appointmentStatusFilter">Status</label><select id="appointmentStatusFilter" class="form-select cq-form-control"><option value="">All statuses</option><option value="booked">Booked</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div></div>
+                    </div>
+                    <div id="adminAppointmentsContainer"></div>
+                </section>
+
+                <section id="section-queues" class="cq-section d-none">
+                    <div class="cq-admin-heading"><div><p class="cq-eyebrow">Monitoring</p><h2 class="cq-serif-heading">Queues</h2></div><button id="refreshQueuesBtn" class="btn cq-btn-outline" type="button"><i class="bi bi-arrow-clockwise"></i> Refresh</button></div>
+                    <div class="cq-admin-panel mb-3">
+                        <div class="row g-3"><div class="col-md-4"><label class="form-label" for="queueServiceFilter">Service</label><select id="queueServiceFilter" class="form-select cq-form-control"></select></div><div class="col-md-4"><label class="form-label" for="queueDateFilter">Date</label><input id="queueDateFilter" type="date" class="form-control cq-form-control"></div><div class="col-md-4"><label class="form-label" for="queueStatusFilter">Status</label><select id="queueStatusFilter" class="form-select cq-form-control"><option value="">All statuses</option><option value="waiting">Waiting</option><option value="serving">Serving</option><option value="completed">Completed</option><option value="skipped">Skipped</option><option value="cancelled">Cancelled</option></select></div></div>
+                    </div>
+                    <div id="adminQueuesContainer"></div>
+                </section>
+
+                <section id="section-analytics" class="cq-section d-none">
+                    <div class="cq-admin-heading"><div><p class="cq-eyebrow">Reports</p><h2 class="cq-serif-heading">Analytics</h2></div></div>
+                    <div class="cq-admin-panel mb-3"><div class="row g-3"><div class="col-md-4"><label for="analyticsFrom" class="form-label">From</label><input id="analyticsFrom" type="date" class="form-control cq-form-control"></div><div class="col-md-4"><label for="analyticsTo" class="form-label">To</label><input id="analyticsTo" type="date" class="form-control cq-form-control"></div><div class="col-md-4"><label for="analyticsService" class="form-label">Service</label><select id="analyticsService" class="form-select cq-form-control"></select></div></div></div>
+                    <div class="cq-admin-panel mb-3 d-flex justify-content-between align-items-center"><span class="fw-semibold">Average waiting time</span><span id="averageWaitValue" class="cq-stat-value">—</span></div>
+                    <div class="row g-3"><div class="col-12 col-lg-6"><article class="cq-admin-panel"><h3 class="cq-section-title">Daily queue activity</h3><canvas id="weeklyQueueChart"></canvas></article></div><div class="col-12 col-lg-6"><article class="cq-admin-panel"><h3 class="cq-section-title">Appointment statuses</h3><canvas id="appointmentStatusChart"></canvas></article></div><div class="col-12 col-lg-6"><article class="cq-admin-panel"><h3 class="cq-section-title">Queue statuses</h3><canvas id="queueStatusChart"></canvas></article></div><div class="col-12 col-lg-6"><article class="cq-admin-panel"><h3 class="cq-section-title">Service usage</h3><canvas id="serviceUsageChart"></canvas></article></div></div>
+                </section>
+
+                <section id="section-profile" class="cq-section d-none">
+                    <div class="cq-admin-heading"><div><p class="cq-eyebrow">Account</p><h2 class="cq-serif-heading">My Profile</h2></div></div>
+                    <div class="cq-admin-panel"><div class="d-flex align-items-center gap-3 mb-4"><span id="profileSectionAvatar" class="cq-avatar-pill cq-avatar-xl">AD</span><div><h3 id="profileNameHeading" class="cq-section-title mb-1">Loading...</h3><span class="cq-role-badge">Admin</span></div></div><div class="row g-3"><div class="col-md-6"><div class="cq-detail-tile"><span class="cq-detail-label">Full name</span><span id="profileFullName" class="cq-detail-value">—</span></div></div><div class="col-md-6"><div class="cq-detail-tile"><span class="cq-detail-label">Role</span><span id="profileRole" class="cq-detail-value">—</span></div></div><div class="col-md-6"><div class="cq-detail-tile"><span class="cq-detail-label">User ID</span><span id="profileId" class="cq-detail-value cq-mono">—</span></div></div><div class="col-md-6"><div class="cq-detail-tile"><span class="cq-detail-label">Member since</span><span id="profileCreatedAt" class="cq-detail-value">—</span></div></div></div></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="adminModalBackdrop" class="cq-modal-backdrop d-none" role="dialog" aria-modal="true"><div class="cq-modal-card"><h2 id="adminModalTitle" class="cq-section-title">Confirm</h2><div id="adminModalBody"></div><div class="d-flex justify-content-end gap-2 mt-4"><button id="adminModalCancel" type="button" class="btn cq-btn-outline">Cancel</button><button id="adminModalConfirm" type="button" class="btn cq-btn-primary">Confirm</button></div></div></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/realtime-client.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="/js/dashboard.js"></script>
+    <script src="/js/admin-dashboard.js"></script>
 </body>
 </html>

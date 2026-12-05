@@ -1,6 +1,27 @@
 const loginForm = document.getElementById("loginForm");
 const registerForm = document.getElementById("registerForm");
 const message = document.getElementById("message");
+const params = new URLSearchParams(window.location.search);
+const selectedRole = ["student", "staff", "admin"].includes(params.get("role"))
+    ? params.get("role")
+    : null;
+
+const loginHeadings = {
+    student: ["Student Portal", "Welcome back, student."],
+    staff: ["Staff Portal", "Manage your campus services."],
+    admin: ["Admin Portal", "Campus administration."]
+};
+
+if (selectedRole) {
+    const heading = document.getElementById("loginHeading");
+    const description = document.getElementById("loginDescription");
+    if (heading) heading.textContent = loginHeadings[selectedRole][0];
+    if (description) description.textContent = loginHeadings[selectedRole][1];
+}
+
+if (selectedRole === "student") {
+    document.getElementById("studentRegistration")?.classList.remove("d-none");
+}
 
 // Registration
 if (registerForm) {
@@ -32,7 +53,7 @@ if (registerForm) {
             message.className = "text-success mt-3";
 
             setTimeout(() => {
-                window.location.href = "/";
+                window.location.href = "/login.html?role=student";
             }, 2000);
 
         } catch (error) {
@@ -66,6 +87,18 @@ if (loginForm) {
             }
 
             sessionStorage.setItem("token", data.token);
+            sessionStorage.setItem("userRole", data.user.role);
+
+            if (selectedRole && selectedRole !== data.user.role) {
+                sessionStorage.removeItem("token");
+                sessionStorage.removeItem("userRole");
+                const correctName = data.user.role.charAt(0).toUpperCase() + data.user.role.slice(1);
+                message.textContent =
+                    `This account belongs to the ${correctName} portal, not the ${selectedRole} portal.`;
+                message.className = "text-danger mt-3";
+                message.innerHTML += `<br><a href="/login.html?role=${encodeURIComponent(data.user.role)}">Open ${correctName} Login</a>`;
+                return;
+            }
 
             window.location.href = `/${data.user.role}.html`;
 

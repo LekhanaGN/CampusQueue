@@ -13,6 +13,7 @@ const studentRoutes = require("./routes/student");
 const appointmentRoutes = require("./routes/appointments");
 const queueRoutes = require("./routes/queue");
 const staffRoutes = require("./routes/staff");
+const adminRoutes = require("./routes/admin");
 const { initializeSocketServer } = require("./config/socket");
 
 app.use("/api/auth", authRoutes);
@@ -20,6 +21,7 @@ app.use("/api/student", studentRoutes);
 app.use("/api", appointmentRoutes);
 app.use("/api/queue", queueRoutes);
 app.use("/api/staff", staffRoutes);
+app.use("/api/admin", adminRoutes);
 app.use(express.static("public"));
 
 initializeSocketServer(io);

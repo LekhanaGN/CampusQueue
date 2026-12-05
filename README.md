@@ -179,3 +179,113 @@ breaking nodemon upgrade for the running CampusQueue application. Do not run
 - Supabase Auth
 - Socket.IO
 - Chart.js
+
+## Phase 9 – Admin Dashboard and Unified Portals
+
+The public landing page is available at `/`. It links to:
+
+- `/login.html?role=student`
+- `/login.html?role=staff`
+- `/login.html?role=admin`
+
+Students can register through `/register.html`. Staff and admin accounts are
+provisioned manually and promoted only through administrator-protected database
+or API operations.
+
+Admin features include overview statistics, student and staff management,
+service management, appointment and queue monitoring, analytics and profile
+information. Admin queue monitoring is read-only.
+
+## Admin API endpoints
+
+- `GET /api/admin/overview`
+- `GET /api/admin/students`
+- `GET /api/admin/staff`
+- `GET /api/admin/staff/assignments`
+- `GET /api/admin/services`
+- `POST /api/admin/services`
+- `PATCH /api/admin/services/:id`
+- `POST /api/admin/staff/assignments`
+- `DELETE /api/admin/staff/assignments`
+- `PATCH /api/admin/staff/:id/role`
+- `GET /api/admin/appointments`
+- `GET /api/admin/queues`
+- `GET /api/admin/analytics`
+
+All endpoints require an authenticated profile whose database role is `admin`.
+
+## Database migration order
+
+Fresh installation:
+
+1. `database/schema.sql`
+2. `database/auth.sql`
+3. `database/appointments.sql`
+4. `database/queue.sql`
+5. `database/security-hardening.sql`
+6. `database/staff.sql`
+7. `database/admin.sql`
+
+Existing database:
+
+1. Run `database/security-hardening.sql` if not already applied.
+2. Run `database/staff.sql` if not already applied.
+3. Run `database/admin.sql`.
+
+Do not rerun `database/schema.sql` against an existing database.
+
+## First admin account
+
+Register or provision an existing user normally. Identify that account's
+verified UUID in `auth.users` and update `profiles.role` manually:
+
+```sql
+UPDATE public.profiles
+SET role = 'admin'
+WHERE id = '00000000-0000-0000-0000-000000000000';
+```
+
+Do not hardcode credentials. This operation must be performed by an authorized
+Supabase project administrator.
+
+## Staff provisioning
+
+Create a normal registered account, update only that account's profile role
+from `student` to `staff`, and assign services:
+
+```sql
+UPDATE public.profiles
+SET role = 'staff'
+WHERE id = '11111111-1111-1111-1111-111111111111';
+
+INSERT INTO public.staff_services (staff_id, service_id)
+VALUES (
+    '11111111-1111-1111-1111-111111111111',
+    1
+)
+ON CONFLICT (staff_id, service_id) DO NOTHING;
+```
+
+Existing users can also be promoted through the protected admin API by a
+confirmed administrator action.
+
+## Phase 10 testing checklist
+
+- Landing, login and registration navigation
+- Incorrect portal role verification
+- Direct dashboard access without a session
+- Admin, staff and student Socket.IO subscriptions
+- Student and staff role escalation rejection
+- Admin service and staff assignment mutations
+- Appointment and queue monitoring filters
+- Chart rendering and filter updates
+- Logout disconnect and landing-page redirect
+
+### Phase 9 limitations
+
+- The existing `profiles` table does not store email addresses, so admin student
+  and staff displays show name and profile ID rather than email.
+- Appointment slot administration is read-only in this phase; existing
+  appointment booking and cancellation behavior remains unchanged.
+- Admin queue monitoring is read-only; staff RPC operations remain the only
+  queue mutation workflow.

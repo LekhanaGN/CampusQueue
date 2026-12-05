@@ -25,7 +25,12 @@ async function checkAuth() {
     }
 
     if (!token) {
-        window.location.replace("/");
+        const requiredRole = document.body.dataset.role;
+        window.location.replace(
+            requiredRole
+                ? `/login.html?role=${encodeURIComponent(requiredRole)}`
+                : "/login.html"
+        );
         return;
     }
 
@@ -38,7 +43,12 @@ async function checkAuth() {
 
         if (!response.ok) {
             sessionStorage.clear();
-            window.location.replace("/");
+            const requiredRole = document.body.dataset.role;
+            window.location.replace(
+                requiredRole
+                    ? `/login.html?role=${encodeURIComponent(requiredRole)}`
+                    : "/login.html"
+            );
             return;
         }
 
@@ -46,7 +56,7 @@ async function checkAuth() {
         const requiredRole = document.body.dataset.role;
 
         if (user.role !== requiredRole) {
-            window.location.replace(`/${user.role}.html`);
+            window.location.replace(`/login.html?role=${encodeURIComponent(user.role)}`);
             return;
         }
 
@@ -62,7 +72,7 @@ async function checkAuth() {
         );
 
     } catch (error) {
-        window.location.replace("/");
+        window.location.replace("/login.html");
     }
 }
 
