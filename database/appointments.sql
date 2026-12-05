@@ -23,13 +23,9 @@ FOR INSERT
 TO authenticated
 WITH CHECK (auth.uid() = student_id);
 
+-- Students do not receive a direct UPDATE policy. Cancellation is handled
+-- only by the cancel_appointment RPC below.
 DROP POLICY IF EXISTS "Students can update their own appointments" ON public.appointments;
-CREATE POLICY "Students can update their own appointments"
-ON public.appointments
-FOR UPDATE
-TO authenticated
-USING (auth.uid() = student_id)
-WITH CHECK (auth.uid() = student_id);
 
 -- 2. Prevent a student from holding duplicate active ('booked') appointments for the same slot
 CREATE UNIQUE INDEX IF NOT EXISTS unique_active_student_slot
@@ -152,6 +148,69 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.book_appointment(INT, INT) TO authenticated;
+
+-- Secure cancellation for the authenticated student
+CREATE OR REPLACE FUNCTION public.cancel_appointment(
+    p_appointment_id INT
+)
+RETURNS public.appointments
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_student_id UUID := auth.uid();
+    v_role TEXT;
+    v_appointment public.appointments;
+BEGIN
+    IF v_student_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication required';
+    END IF;
+
+    SELECT role INTO v_role
+    FROM public.profiles
+    WHERE id = v_student_id;
+
+    IF v_role IS DISTINCT FROM 'student' THEN
+        RAISE EXCEPTION 'Only students can cancel appointments';
+    END IF;
+
+    SELECT *
+    INTO v_appointment
+    FROM public.appointments
+    WHERE id = p_appointment_id
+      AND student_id = v_student_id
+    FOR UPDATE;
+
+    IF v_appointment IS NULL THEN
+        RAISE EXCEPTION 'Appointment not found';
+    END IF;
+
+    IF v_appointment.status = 'cancelled' THEN
+        RAISE EXCEPTION 'Appointment is already cancelled';
+    END IF;
+
+    IF v_appointment.status = 'completed' THEN
+        RAISE EXCEPTION 'Completed appointments cannot be cancelled';
+    END IF;
+
+    UPDATE public.appointments
+    SET status = 'cancelled'
+    WHERE id = v_appointment.id
+      AND student_id = v_student_id
+      AND status = 'booked'
+    RETURNING * INTO v_appointment;
+
+    IF v_appointment IS NULL THEN
+        RAISE EXCEPTION 'Appointment cannot be cancelled';
+    END IF;
+
+    RETURN v_appointment;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.cancel_appointment(INT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_appointment(INT) TO authenticated;
 
 -- 5. Optional sample future time_slots seed for testing (safe to re-run)
 -- Generates morning & afternoon slots for the next 5 days across active services

@@ -24,13 +24,38 @@ Phase 7 does not enable public staff registration, the admin dashboard or Socket
 
 ## Phase 7 database migration
 
-Open the Supabase SQL Editor and run:
+### Exact SQL execution order
+
+For a fresh database, execute these files once in this order:
+
+1. `database/schema.sql`
+2. `database/auth.sql`
+3. `database/appointments.sql`
+4. `database/queue.sql`
+5. `database/security-hardening.sql`
+6. `database/staff.sql`
+
+For an existing database that already ran the Phase 5 and Phase 6 migrations:
+
+1. Run `database/security-hardening.sql`
+2. Run `database/staff.sql`
+
+Do not rerun `database/schema.sql` against an existing database. The security
+migration and staff migration only add or replace objects and do not delete
+existing records.
+
+Open the Supabase SQL Editor and run each file in the order above.
 
 ```sql
 database/staff.sql
 ```
 
-This migration adds staff RLS policies and secure staff queue RPC functions. It does not recreate existing tables or delete existing data.
+The migration adds staff RLS policies and secure staff queue RPC functions.
+It does not recreate existing tables or delete existing data.
+
+`database/security-hardening.sql` removes direct student UPDATE access for
+queues and appointments. Student cancellation remains available through
+`cancel_queue_token()` and `cancel_appointment()`.
 
 ### Provision a test staff account
 
@@ -93,6 +118,16 @@ Open `http://localhost:3000` and log in with a provisioned staff account.
 7. Complete or skip the serving token and refresh the queue.
 8. Confirm only supported appointment statuses are accepted.
 9. Confirm existing student appointment and queue flows still work.
+
+## Dependency audit notes
+
+`npm audit` reports two moderate findings from `minimatch`, reached through the
+direct development dependency `nodemon`. `npm audit --omit=dev` reports zero
+production vulnerabilities.
+
+These findings are limited to the development toolchain and do not require a
+breaking nodemon upgrade for the running CampusQueue application. Do not run
+`npm audit fix --force`; keep this assessment for a later dependency review.
 
 ## Technology Stack
 - HTML, CSS, JavaScript

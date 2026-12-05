@@ -233,42 +233,20 @@ router.delete("/:id", ...requireStudent, async (req, res) => {
     }
 
     try {
-        // Fetch and verify ownership + status before mutating
-        const { data: existing, error: findError } = await req.supabase
-            .from("queue")
-            .select("id, student_id, status, service_id, token_number")
-            .eq("id", tokenId)
-            .eq("student_id", req.user.id)
-            .maybeSingle();
+        const { data: updated, error: rpcError } = await req.supabase.rpc(
+            "cancel_queue_token",
+            { p_queue_id: tokenId }
+        );
 
-        if (findError) throw findError;
-
-        if (!existing) {
-            return res.status(404).json({ error: "Queue token not found" });
-        }
-
-        if (existing.status === "serving") {
+        if (rpcError) {
+            const lower = (rpcError.message || "").toLowerCase();
+            if (lower.includes("not found")) {
+                return res.status(404).json({ error: rpcError.message });
+            }
             return res.status(400).json({
-                error: "Cannot cancel a token that is currently being served"
+                error: rpcError.message || "Unable to cancel queue token"
             });
         }
-
-        if (existing.status !== "waiting") {
-            return res.status(400).json({
-                error: `Token cannot be cancelled (current status: ${existing.status})`
-            });
-        }
-
-        const { data: updated, error: updateError } = await req.supabase
-            .from("queue")
-            .update({ status: "cancelled" })
-            .eq("id", tokenId)
-            .eq("student_id", req.user.id)
-            .eq("status", "waiting")
-            .select("id, status, service_id, token_number, queue_date")
-            .single();
-
-        if (updateError) throw updateError;
 
         res.json({
             message: "Queue token cancelled successfully",

@@ -263,41 +263,20 @@ router.delete("/appointments/:id", ...requireStudent, async (req, res) => {
     }
 
     try {
-        const { data: existing, error: findError } = await req.supabase
-            .from("appointments")
-            .select("id, student_id, status")
-            .eq("id", appointmentId)
-            .eq("student_id", req.user.id)
-            .maybeSingle();
+        const { data: updated, error: rpcError } = await req.supabase.rpc(
+            "cancel_appointment",
+            { p_appointment_id: appointmentId }
+        );
 
-        if (findError) throw findError;
-
-        if (!existing) {
-            return res.status(404).json({ error: "Appointment not found" });
-        }
-
-        if (existing.status === "cancelled") {
+        if (rpcError) {
+            const lower = (rpcError.message || "").toLowerCase();
+            if (lower.includes("not found")) {
+                return res.status(404).json({ error: rpcError.message });
+            }
             return res.status(400).json({
-                error: "Appointment is already cancelled"
+                error: rpcError.message || "Unable to cancel appointment"
             });
         }
-
-        if (existing.status === "completed") {
-            return res.status(400).json({
-                error: "Completed appointments cannot be cancelled"
-            });
-        }
-
-        const { data: updated, error: updateError } = await req.supabase
-            .from("appointments")
-            .update({ status: "cancelled" })
-            .eq("id", appointmentId)
-            .eq("student_id", req.user.id)
-            .eq("status", "booked")
-            .select("id, status, slot_id, created_at")
-            .single();
-
-        if (updateError) throw updateError;
 
         res.json({
             message: "Appointment cancelled successfully",

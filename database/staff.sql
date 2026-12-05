@@ -8,6 +8,32 @@ ALTER TABLE public.queue
     ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
 
+-- Prevent a second currently serving token for the same service and date.
+-- Existing duplicates must be resolved manually; this migration does not
+-- delete or modify queue records.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM public.queue
+        WHERE status = 'serving'
+        GROUP BY service_id, queue_date
+        HAVING COUNT(*) > 1
+    ) THEN
+        RAISE EXCEPTION 'Cannot add serving-token unique index: duplicate serving rows exist';
+    END IF;
+END;
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS unique_serving_queue_token
+ON public.queue (service_id, queue_date)
+WHERE status = 'serving';
+
+-- Remove unrestricted direct student updates. Cancellation is provided by
+-- secure RPC functions in the queue and appointment migrations.
+DROP POLICY IF EXISTS "Students update own queue entries" ON public.queue;
+DROP POLICY IF EXISTS "Students can update their own appointments" ON public.appointments;
+
 -- Staff may view their own service assignments.
 DROP POLICY IF EXISTS "Staff read own service assignments" ON public.staff_services;
 CREATE POLICY "Staff read own service assignments"
@@ -111,7 +137,7 @@ CREATE OR REPLACE FUNCTION public.staff_is_assigned_service(
 RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     v_staff_id UUID := auth.uid();
@@ -148,7 +174,7 @@ CREATE OR REPLACE FUNCTION public.get_staff_dashboard(
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     v_staff_id UUID := auth.uid();
@@ -226,7 +252,7 @@ CREATE OR REPLACE FUNCTION public.get_staff_services(
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     v_staff_id UUID := auth.uid();
@@ -297,7 +323,7 @@ CREATE OR REPLACE FUNCTION public.get_staff_queue(
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     v_staff_id UUID := auth.uid();
@@ -403,7 +429,7 @@ CREATE OR REPLACE FUNCTION public.get_staff_appointments(
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     v_staff_id UUID := auth.uid();
@@ -472,7 +498,7 @@ CREATE OR REPLACE FUNCTION public.call_next_staff_queue(
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     v_staff_id UUID := auth.uid();
@@ -497,8 +523,8 @@ BEGIN
         RAISE EXCEPTION 'Cannot operate a past queue date';
     END IF;
 
-    PERFORM pg_advisory_xact_lock(
-        hashtext(p_service_id::TEXT || '_' || p_date::TEXT)
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtext(p_service_id::TEXT || '_' || p_date::TEXT)
     );
 
     IF EXISTS (
@@ -553,11 +579,13 @@ CREATE OR REPLACE FUNCTION public.complete_staff_queue_token(
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     v_staff_id UUID := auth.uid();
     v_token public.queue;
+    v_service_id INT;
+    v_queue_date DATE;
 BEGIN
     IF v_staff_id IS NULL THEN
         RAISE EXCEPTION 'Authentication required';
@@ -569,6 +597,19 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Only staff can complete queue tokens';
     END IF;
+
+    SELECT service_id, queue_date
+    INTO v_service_id, v_queue_date
+    FROM public.queue
+    WHERE id = p_queue_id;
+
+    IF v_service_id IS NULL THEN
+        RAISE EXCEPTION 'Queue token not found';
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtext(v_service_id::TEXT || '_' || v_queue_date::TEXT)
+    );
 
     SELECT *
     INTO v_token
@@ -615,11 +656,13 @@ CREATE OR REPLACE FUNCTION public.skip_staff_queue_token(
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     v_staff_id UUID := auth.uid();
     v_token public.queue;
+    v_service_id INT;
+    v_queue_date DATE;
 BEGIN
     IF v_staff_id IS NULL THEN
         RAISE EXCEPTION 'Authentication required';
@@ -631,6 +674,19 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Only staff can skip queue tokens';
     END IF;
+
+    SELECT service_id, queue_date
+    INTO v_service_id, v_queue_date
+    FROM public.queue
+    WHERE id = p_queue_id;
+
+    IF v_service_id IS NULL THEN
+        RAISE EXCEPTION 'Queue token not found';
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtext(v_service_id::TEXT || '_' || v_queue_date::TEXT)
+    );
 
     SELECT *
     INTO v_token
