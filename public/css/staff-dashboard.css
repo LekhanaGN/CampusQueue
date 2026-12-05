@@ -1,0 +1,197 @@
+.cq-refresh-card {
+    width: 100%;
+    min-height: 100%;
+    border: 1px solid var(--cq-border);
+    background: var(--cq-white);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+}
+
+.cq-refresh-card:hover {
+    border-color: var(--cq-border-strong);
+    background: var(--cq-cream);
+}
+
+.cq-section-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.cq-service-card,
+.cq-profile-panel,
+.cq-serving-card,
+.cq-queue-panel {
+    background: var(--cq-white);
+    border: 1px solid var(--cq-border);
+    border-radius: var(--cq-radius-card);
+    box-shadow: var(--cq-shadow);
+}
+
+.cq-service-card {
+    height: 100%;
+    padding: 22px;
+}
+
+.cq-service-card-icon,
+.cq-serving-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--cq-peach);
+    color: var(--cq-ink);
+}
+
+.cq-service-card .cq-service-meta {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 18px 0;
+}
+
+.cq-service-metric {
+    border: 1px solid var(--cq-border);
+    border-radius: 12px;
+    padding: 10px;
+    background: var(--cq-cream);
+    text-align: center;
+}
+
+.cq-service-metric strong,
+.cq-service-metric span {
+    display: block;
+}
+
+.cq-service-metric strong {
+    font-size: 1.15rem;
+}
+
+.cq-service-metric span {
+    color: var(--cq-muted);
+    font-size: 0.72rem;
+}
+
+.cq-profile-panel,
+.cq-queue-panel {
+    padding: 24px;
+}
+
+.cq-serving-card {
+    padding: 26px;
+    margin-bottom: 20px;
+    border-color: rgba(56, 45, 44, 0.18);
+}
+
+.cq-serving-card.empty {
+    background: var(--cq-cream);
+}
+
+.cq-serving-token {
+    font-family: "DM Serif Display", Georgia, serif;
+    font-size: clamp(2.2rem, 6vw, 4rem);
+    line-height: 1;
+}
+
+.cq-serving-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.cq-table-wrap {
+    overflow-x: auto;
+}
+
+.cq-table-wrap table {
+    min-width: 680px;
+    margin-bottom: 0;
+}
+
+.cq-table-wrap thead th {
+    border-bottom: 1px solid var(--cq-border);
+    color: var(--cq-muted);
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.cq-table-wrap tbody td {
+    vertical-align: middle;
+    border-color: var(--cq-border);
+}
+
+.cq-status-pill {
+    display: inline-flex;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+
+.cq-status-booked,
+.cq-status-serving,
+.cq-status-waiting {
+    background: var(--cq-lavender);
+}
+
+.cq-status-completed {
+    background: #DDECE2;
+}
+
+.cq-status-cancelled,
+.cq-status-skipped {
+    background: var(--cq-pink);
+}
+
+.cq-form-control {
+    border-radius: 12px;
+    border-color: var(--cq-border);
+}
+
+.cq-btn-primary {
+    border: 1px solid var(--cq-ink);
+    border-radius: 999px;
+    background: var(--cq-ink);
+    color: var(--cq-white);
+    padding: 9px 16px;
+}
+
+.cq-btn-primary:hover,
+.cq-btn-primary:disabled {
+    background: #4B3D3C;
+    color: var(--cq-white);
+}
+
+.cq-btn-danger-soft {
+    border: 1px solid rgba(56, 45, 44, 0.16);
+    border-radius: 999px;
+    background: var(--cq-pink);
+    color: var(--cq-ink);
+}
+
+@media (max-width: 767.98px) {
+    .cq-section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cq-service-card .cq-service-meta {
+        grid-template-columns: 1fr;
+    }
+
+    .cq-serving-actions {
+        width: 100%;
+    }
+
+    .cq-serving-actions .btn {
+        flex: 1 1 140px;
+    }
+}

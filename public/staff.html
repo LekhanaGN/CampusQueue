@@ -1,15 +1,321 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Staff Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CampusQueue — Staff Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=DM+Serif+Display&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/student-dashboard.css">
+    <link rel="stylesheet" href="/css/staff-dashboard.css">
 </head>
 <body data-role="staff">
+    <header class="cq-mobile-header d-lg-none">
+        <button id="sidebarToggleBtn"
+                class="cq-icon-btn"
+                type="button"
+                aria-label="Open navigation menu">
+            <i class="bi bi-list"></i>
+        </button>
+        <span class="cq-brand-name">CampusQueue</span>
+        <span id="mobileAvatar" class="cq-avatar-pill cq-avatar-sm">ST</span>
+    </header>
 
-    <h1>Staff Dashboard</h1>
-    <h3 id="welcome"></h3>
+    <div id="sidebarBackdrop" class="cq-sidebar-backdrop"></div>
 
-    <button onclick="logout()">Logout</button>
+    <div class="cq-app-shell">
+        <aside id="sidebar" class="cq-sidebar" aria-label="Staff navigation">
+            <div class="cq-sidebar-top">
+                <div class="cq-brand">
+                    <div class="cq-brand-mark" aria-hidden="true">
+                        <i class="bi bi-person-workspace"></i>
+                    </div>
+                    <div>
+                        <div class="cq-brand-name">CampusQueue</div>
+                        <div class="cq-brand-subtitle">Staff Portal</div>
+                    </div>
+                    <button id="sidebarCloseBtn"
+                            class="cq-icon-btn d-lg-none ms-auto"
+                            type="button"
+                            aria-label="Close navigation menu">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <nav class="cq-nav">
+                    <button class="cq-nav-item active" type="button" data-section="overview">
+                        <i class="bi bi-grid"></i>
+                        <span>Overview</span>
+                    </button>
+                    <button class="cq-nav-item" type="button" data-section="assigned-services">
+                        <i class="bi bi-building"></i>
+                        <span>Assigned Services</span>
+                    </button>
+                    <button class="cq-nav-item" type="button" data-section="queue-management">
+                        <i class="bi bi-ticket-perforated"></i>
+                        <span>Queue Management</span>
+                    </button>
+                    <button class="cq-nav-item" type="button" data-section="appointments">
+                        <i class="bi bi-calendar2-check"></i>
+                        <span>Appointments</span>
+                    </button>
+                    <button class="cq-nav-item" type="button" data-section="profile">
+                        <i class="bi bi-person"></i>
+                        <span>Profile</span>
+                    </button>
+                </nav>
+            </div>
+
+            <div class="cq-sidebar-footer">
+                <div class="cq-sidebar-user">
+                    <span id="sidebarAvatar" class="cq-avatar-pill">ST</span>
+                    <div class="cq-sidebar-user-info">
+                        <div id="sidebarUserName" class="cq-sidebar-user-name">Loading...</div>
+                        <div id="sidebarUserRole" class="cq-sidebar-user-role">Staff</div>
+                    </div>
+                </div>
+                <button class="cq-nav-item cq-logout-btn" type="button" onclick="logout()">
+                    <i class="bi bi-box-arrow-left"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="cq-main">
+            <div class="cq-container">
+                <div id="staffError" class="cq-alert d-none" role="alert">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-exclamation-circle"></i>
+                        <span id="staffErrorText">Unable to load staff data.</span>
+                    </div>
+                    <button id="staffRetryBtn" type="button" class="btn cq-btn-outline btn-sm">
+                        Retry
+                    </button>
+                </div>
+
+                <section id="section-overview" class="cq-section">
+                    <div class="cq-welcome-card">
+                        <div class="cq-welcome-copy">
+                            <p id="todayDate" class="cq-eyebrow">Staff Overview</p>
+                            <h1 id="staffGreetingHeading" class="cq-serif-heading">Good morning</h1>
+                            <p class="cq-welcome-subtitle">
+                                Manage assigned services, queues and campus appointments.
+                            </p>
+                        </div>
+                        <div class="cq-profile-chip">
+                            <span id="welcomeAvatar" class="cq-avatar-pill cq-avatar-lg">ST</span>
+                            <div>
+                                <div id="welcomeProfileName" class="cq-profile-chip-name">Loading...</div>
+                                <div class="cq-profile-chip-meta">
+                                    <span class="cq-role-badge">Staff</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 g-md-4 cq-block" id="staffStatsGrid">
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="cq-stat-card cq-pastel-peach">
+                                <div class="cq-stat-top">
+                                    <span class="cq-stat-label">Assigned Services</span>
+                                    <i class="bi bi-building cq-stat-icon"></i>
+                                </div>
+                                <div id="statAssignedServices" class="cq-stat-value">—</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="cq-stat-card cq-pastel-lavender">
+                                <div class="cq-stat-top">
+                                    <span class="cq-stat-label">Today's Appointments</span>
+                                    <i class="bi bi-calendar-event cq-stat-icon"></i>
+                                </div>
+                                <div id="statAppointments" class="cq-stat-value">—</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="cq-stat-card cq-pastel-pink">
+                                <div class="cq-stat-top">
+                                    <span class="cq-stat-label">Waiting Students</span>
+                                    <i class="bi bi-people cq-stat-icon"></i>
+                                </div>
+                                <div id="statWaiting" class="cq-stat-value">—</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="cq-stat-card cq-pastel-peach">
+                                <div class="cq-stat-top">
+                                    <span class="cq-stat-label">Currently Serving</span>
+                                    <i class="bi bi-person-check cq-stat-icon"></i>
+                                </div>
+                                <div id="statServing" class="cq-stat-value">—</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="cq-stat-card cq-pastel-lavender">
+                                <div class="cq-stat-top">
+                                    <span class="cq-stat-label">Completed Today</span>
+                                    <i class="bi bi-check2-circle cq-stat-icon"></i>
+                                </div>
+                                <div id="statCompleted" class="cq-stat-value">—</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <button id="overviewRefreshBtn" type="button" class="cq-stat-card cq-refresh-card">
+                                <span class="cq-stat-label">Refresh dashboard</span>
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="section-assigned-services" class="cq-section d-none">
+                    <div class="cq-section-heading">
+                        <div>
+                            <p class="cq-eyebrow">My Workplace</p>
+                            <h2 class="cq-serif-heading">Assigned Services</h2>
+                        </div>
+                        <button id="refreshServicesBtn" type="button" class="btn cq-btn-outline">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                        </button>
+                    </div>
+                    <div id="assignedServicesContainer" class="row g-3 g-md-4"></div>
+                </section>
+
+                <section id="section-queue-management" class="cq-section d-none">
+                    <div class="cq-section-heading">
+                        <div>
+                            <p class="cq-eyebrow">Live Operations</p>
+                            <h2 class="cq-serif-heading">Queue Management</h2>
+                        </div>
+                        <button id="refreshQueueBtn" type="button" class="btn cq-btn-outline">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                        </button>
+                    </div>
+
+                    <div id="queueActionNotice" class="cq-notice d-none" role="status">
+                        <i id="queueNoticeIcon" class="bi bi-info-circle"></i>
+                        <span id="queueActionNoticeText"></span>
+                        <button id="dismissQueueNoticeBtn" type="button" class="cq-icon-btn" aria-label="Dismiss">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </div>
+
+                    <div class="cq-panel mb-4">
+                        <label for="queueServiceSelect" class="form-label fw-semibold">Assigned service</label>
+                        <select id="queueServiceSelect" class="form-select cq-form-control">
+                            <option value="">Loading assigned services...</option>
+                        </select>
+                    </div>
+
+                    <div id="servingTokenContainer"></div>
+                    <div id="waitingQueueContainer"></div>
+                </section>
+
+                <section id="section-appointments" class="cq-section d-none">
+                    <div class="cq-section-heading">
+                        <div>
+                            <p class="cq-eyebrow">Schedule</p>
+                            <h2 class="cq-serif-heading">Appointments</h2>
+                        </div>
+                        <button id="refreshAppointmentsBtn" type="button" class="btn cq-btn-outline">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                        </button>
+                    </div>
+
+                    <div class="cq-panel mb-4">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-4">
+                                <label for="appointmentServiceFilter" class="form-label">Service</label>
+                                <select id="appointmentServiceFilter" class="form-select cq-form-control">
+                                    <option value="">All assigned services</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="appointmentDateFilter" class="form-label">Date</label>
+                                <input id="appointmentDateFilter" type="date" class="form-control cq-form-control">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="appointmentStatusFilter" class="form-label">Status</label>
+                                <select id="appointmentStatusFilter" class="form-select cq-form-control">
+                                    <option value="">All statuses</option>
+                                    <option value="booked">Booked</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="cancelled">Cancelled</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="staffAppointmentsContainer"></div>
+                </section>
+
+                <section id="section-profile" class="cq-section d-none">
+                    <div class="cq-section-heading">
+                        <div>
+                            <p class="cq-eyebrow">Account</p>
+                            <h2 class="cq-serif-heading">My Profile</h2>
+                        </div>
+                    </div>
+                    <div class="cq-profile-panel">
+                        <div class="d-flex align-items-center gap-3 mb-4">
+                            <span id="profileSectionAvatar" class="cq-avatar-pill cq-avatar-xl">ST</span>
+                            <div>
+                                <h3 id="profileNameHeading" class="cq-section-title mb-1">Loading...</h3>
+                                <span class="cq-role-badge">Staff</span>
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <div class="cq-detail-tile">
+                                    <span class="cq-detail-label">Full name</span>
+                                    <span id="profileFullName" class="cq-detail-value">—</span>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="cq-detail-tile">
+                                    <span class="cq-detail-label">Role</span>
+                                    <span id="profileRole" class="cq-detail-value">—</span>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="cq-detail-tile">
+                                    <span class="cq-detail-label">User ID</span>
+                                    <span id="profileId" class="cq-detail-value cq-mono">—</span>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="cq-detail-tile">
+                                    <span class="cq-detail-label">Member since</span>
+                                    <span id="profileCreatedAt" class="cq-detail-value">—</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="staffConfirmBackdrop" class="cq-modal-backdrop d-none" role="dialog" aria-modal="true">
+        <div class="cq-modal-card">
+            <h2 id="staffConfirmTitle" class="cq-section-title">Confirm operation</h2>
+            <p id="staffConfirmText" class="text-muted"></p>
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <button id="staffConfirmCancelBtn" type="button" class="btn cq-btn-outline">Cancel</button>
+                <button id="staffConfirmBtn" type="button" class="btn cq-btn-primary">Confirm</button>
+            </div>
+        </div>
+    </div>
 
     <script src="/js/dashboard.js"></script>
+    <script src="/js/staff-dashboard.js"></script>
 </body>
 </html>
