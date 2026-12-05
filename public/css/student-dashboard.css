@@ -14,6 +14,37 @@
     --cq-radius-sm: 12px;
 }
 
+.cq-realtime-status {
+    width: fit-content;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 6px 12px;
+    border: 1px solid var(--cq-border);
+    border-radius: 999px;
+    background: var(--cq-white);
+    color: var(--cq-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.cq-realtime-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #9A9A93;
+}
+
+.cq-realtime-live .cq-realtime-dot {
+    background: #6E9B78;
+}
+
+.cq-realtime-reconnecting .cq-realtime-dot {
+    background: #B79A5A;
+}
+
 *,
 *::before,
 *::after {

@@ -47,6 +47,74 @@ function isPreviewMode() {
     return Boolean(window.previewDashboardData);
 }
 
+let studentRealtimeRefreshTimer = null;
+
+function renderRealtimeStatus(status) {
+    const indicator = document.getElementById("realtimeStatus");
+    const text = document.getElementById("realtimeStatusText");
+    if (!indicator || !text) return;
+
+    indicator.classList.remove(
+        "cq-realtime-live",
+        "cq-realtime-reconnecting",
+        "cq-realtime-offline"
+    );
+
+    if (status === "live") {
+        indicator.classList.add("cq-realtime-live");
+        text.textContent = "Realtime live";
+    } else if (status === "reconnecting") {
+        indicator.classList.add("cq-realtime-reconnecting");
+        text.textContent = "Realtime reconnecting";
+    } else {
+        indicator.classList.add("cq-realtime-offline");
+        text.textContent = "Realtime offline";
+    }
+}
+
+function initStudentRealtime() {
+    if (isPreviewMode() || !window.RealTimeQueue || !token) return;
+
+    window.RealTimeQueue.connect({
+        token,
+        serviceIds: [],
+        onStatusChange: renderRealtimeStatus,
+        onQueueUpdate: () => {
+            if (studentRealtimeRefreshTimer) {
+                clearTimeout(studentRealtimeRefreshTimer);
+            }
+            studentRealtimeRefreshTimer = setTimeout(async () => {
+                await loadStudentDashboardData();
+                await refreshQueueOnly();
+            }, 250);
+        },
+        onPersonalUpdate: (payload) => {
+            if (payload.changeType === "token_completed") {
+                setQueueNotice(
+                    "success",
+                    "Your queue token was completed by staff."
+                );
+            } else if (payload.changeType === "token_skipped") {
+                setQueueNotice(
+                    "info",
+                    "Your queue token was skipped by staff."
+                );
+            }
+        }
+    });
+
+    fetch("/api/services")
+        .then((response) => response.ok ? response.json() : [])
+        .then((services) => {
+            const serviceIds = (services || [])
+                .filter((service) => service.is_active !== false)
+                .map((service) => Number(service.id))
+                .filter((id) => Number.isInteger(id) && id > 0);
+            window.RealTimeQueue.setSubscriptions(serviceIds);
+        })
+        .catch(() => {});
+}
+
 /**
  * Escapes HTML special characters before inserting database text into templates.
  */
@@ -1680,6 +1748,7 @@ function initStudentDashboard(user) {
     renderStudentProfile(user);
     setupEventListeners();
     loadAllDashboardData();
+    initStudentRealtime();
 }
 
 document.addEventListener("dashboardReady", (event) => {

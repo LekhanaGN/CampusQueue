@@ -67,6 +67,10 @@ async function checkAuth() {
 }
 
 async function logout() {
+    if (window.RealTimeQueue) {
+        window.RealTimeQueue.disconnect();
+    }
+
     if (!token) {
         sessionStorage.clear();
         window.location.replace("/");

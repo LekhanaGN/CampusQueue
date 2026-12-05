@@ -119,6 +119,48 @@ Open `http://localhost:3000` and log in with a provisioned staff account.
 8. Confirm only supported appointment statuses are accepted.
 9. Confirm existing student appointment and queue flows still work.
 
+## Phase 8 – Real-time Queue Updates
+
+Phase 8 adds authenticated Socket.IO notifications after successful REST queue
+mutations. REST APIs and Supabase RPC functions remain the source of truth.
+The socket layer does not perform queue mutations.
+
+### Socket authentication
+
+The browser sends the existing Supabase access token in the Socket.IO
+`auth` handshake. The server validates the token with Supabase Auth, loads the
+profile and accepts the connection only for a recognized role. Access tokens are
+not placed in URLs or emitted to clients.
+
+### Rooms and event names
+
+- Private rooms use `user:<profile-id>`.
+- Shared service rooms use `service:<service-id>`.
+- Students may join active-service rooms.
+- Staff may join only services listed in `staff_services`.
+- `queue:subscribe` joins an authorized service room.
+- `queue:unsubscribe` leaves a service room.
+- `queue:updated` is sent to a shared service room or private user room.
+- `queue:personal-updated` sends terminal queue feedback to the affected student.
+
+Notifications contain only service ID, date, change type and timestamp. Student
+names and database records are not broadcast in shared rooms.
+
+When notified, dashboards call their existing authorized REST endpoints again
+to refresh actual queue positions, waiting times and dashboard statistics.
+
+### Reconnection behavior
+
+The connection indicator shows Live, Reconnecting or Offline. Reconnected
+clients restore their authorized subscriptions and refresh data through REST.
+Logout disconnects the socket. Preview mode does not create a real socket.
+
+### Pending Phase 10 testing
+
+Phase 10 should verify live join, cancel, call-next, complete and skip scenarios;
+multiple staff synchronization; unauthorized subscriptions; reconnection; logout;
+and that existing appointment and queue operations remain unaffected.
+
 ## Dependency audit notes
 
 `npm audit` reports two moderate findings from `minimatch`, reached through the

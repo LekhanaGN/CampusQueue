@@ -3,6 +3,56 @@ let assignedServices = [];
 let selectedQueueServiceId = null;
 let pendingConfirmAction = null;
 let isQueueActionRunning = false;
+let staffRealtimeRefreshTimer = null;
+let queueLoadRequestId = 0;
+
+function renderRealtimeStatus(status) {
+    const indicator = document.getElementById("realtimeStatus");
+    const text = document.getElementById("realtimeStatusText");
+    if (!indicator || !text) return;
+
+    indicator.classList.remove(
+        "cq-realtime-live",
+        "cq-realtime-reconnecting",
+        "cq-realtime-offline"
+    );
+
+    if (status === "live") {
+        indicator.classList.add("cq-realtime-live");
+        text.textContent = "Realtime live";
+    } else if (status === "reconnecting") {
+        indicator.classList.add("cq-realtime-reconnecting");
+        text.textContent = "Realtime reconnecting";
+    } else {
+        indicator.classList.add("cq-realtime-offline");
+        text.textContent = "Realtime offline";
+    }
+}
+
+function initStaffRealtime() {
+    if (!window.RealTimeQueue || !token) return;
+
+    window.RealTimeQueue.connect({
+        token,
+        serviceIds: assignedServices.map((service) => Number(service.id)),
+        onStatusChange: renderRealtimeStatus,
+        onQueueUpdate: (payload) => {
+            if (payload?.serviceId
+                && selectedQueueServiceId
+                && Number(payload.serviceId) !== Number(selectedQueueServiceId)) {
+                return;
+            }
+
+            if (staffRealtimeRefreshTimer) {
+                clearTimeout(staffRealtimeRefreshTimer);
+            }
+            staffRealtimeRefreshTimer = setTimeout(async () => {
+                await loadQueueForSelectedService();
+                await loadStaffDashboard();
+            }, 250);
+        }
+    });
+}
 
 function escapeHtml(value) {
     if (value === null || value === undefined) return "";
@@ -172,6 +222,11 @@ async function loadStaffDashboard() {
         renderStats(dashboardData.stats || {});
         renderAssignedServices(assignedServices);
         populateServiceSelectors(assignedServices);
+        if (window.RealTimeQueue) {
+            window.RealTimeQueue.setSubscriptions(
+                assignedServices.map((service) => Number(service.id))
+            );
+        }
 
         if (!selectedQueueServiceId && assignedServices.length > 0) {
             selectedQueueServiceId = assignedServices[0].id;
@@ -301,17 +356,20 @@ function populateServiceSelectors(services) {
 async function loadQueueForSelectedService() {
     if (!selectedQueueServiceId) return;
     const date = getTodayDateString();
+    const serviceId = selectedQueueServiceId;
+    const requestId = ++queueLoadRequestId;
 
     showLoading("servingTokenContainer", "Loading serving token...");
     showLoading("waitingQueueContainer", "Loading waiting queue...");
 
     try {
         const response = await fetch(
-            `/api/staff/queue/${encodeURIComponent(selectedQueueServiceId)}?date=${encodeURIComponent(date)}`,
+            `/api/staff/queue/${encodeURIComponent(serviceId)}?date=${encodeURIComponent(date)}`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Unable to load queue");
+        if (requestId !== queueLoadRequestId || selectedQueueServiceId !== serviceId) return;
         renderQueue(data);
     } catch (error) {
         showEmptyState(
@@ -645,6 +703,7 @@ document.addEventListener("dashboardReady", async (event) => {
 
     renderProfile(event.detail);
     await loadStaffDashboard();
+    initStaffRealtime();
 
     document.querySelectorAll(".cq-nav-item[data-section]").forEach((item) => {
         item.addEventListener("click", () => switchStaffSection(item.dataset.section));

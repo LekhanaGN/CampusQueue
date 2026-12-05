@@ -101,6 +101,11 @@
                     </button>
                 </div>
 
+                <div id="realtimeStatus" class="cq-realtime-status cq-realtime-offline" role="status">
+                    <span class="cq-realtime-dot"></span>
+                    <span id="realtimeStatusText">Realtime offline</span>
+                </div>
+
                 <section id="section-overview" class="cq-section">
                     <div class="cq-welcome-card">
                         <div class="cq-welcome-copy">
@@ -315,6 +320,8 @@
         </div>
     </div>
 
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/realtime-client.js"></script>
     <script src="/js/dashboard.js"></script>
     <script src="/js/staff-dashboard.js"></script>
 </body>

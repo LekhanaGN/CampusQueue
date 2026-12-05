@@ -13,6 +13,7 @@ const studentRoutes = require("./routes/student");
 const appointmentRoutes = require("./routes/appointments");
 const queueRoutes = require("./routes/queue");
 const staffRoutes = require("./routes/staff");
+const { initializeSocketServer } = require("./config/socket");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/student", studentRoutes);
@@ -21,13 +22,7 @@ app.use("/api/queue", queueRoutes);
 app.use("/api/staff", staffRoutes);
 app.use(express.static("public"));
 
-io.on("connection", (socket) => {
-    console.log("Client connected");
-
-    socket.on("disconnect", () => {
-        console.log("Client disconnected");
-    });
-});
+initializeSocketServer(io);
 
 const PORT = process.env.PORT || 3000;
 

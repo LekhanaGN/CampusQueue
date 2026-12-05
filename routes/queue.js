@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { authenticate, authorize } = require("../middleware/auth");
+const { notifyQueueUpdate } = require("../config/socket");
 
 // All queue routes require an authenticated student session
 const requireStudent = [authenticate, authorize("student")];
@@ -96,6 +97,12 @@ router.post("/join", ...requireStudent, async (req, res) => {
                 status:        newRow.status,
                 created_at:    newRow.created_at
             }
+        });
+        notifyQueueUpdate({
+            serviceId,
+            queueDate,
+            changeType: "student_joined",
+            studentId: req.user.id
         });
     } catch (error) {
         res.status(500).json({ error: "Failed to join queue" });
@@ -254,6 +261,12 @@ router.delete("/:id", ...requireStudent, async (req, res) => {
                 ...updated,
                 token_display: formatTokenDisplay(updated.service_id, updated.token_number)
             }
+        });
+        notifyQueueUpdate({
+            serviceId: updated.service_id,
+            queueDate: updated.queue_date,
+            changeType: "student_cancelled",
+            studentId: req.user.id
         });
     } catch (error) {
         res.status(500).json({ error: "Failed to cancel queue token" });

@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { authenticate, authorize } = require("../middleware/auth");
+const { notifyQueueUpdate } = require("../config/socket");
 
 router.use(authenticate, authorize("staff"));
 
@@ -242,6 +243,12 @@ router.post("/queue/:serviceId/call-next", async (req, res) => {
             message: "Next token is now being served",
             token: data
         });
+        notifyQueueUpdate({
+            serviceId,
+            queueDate: date,
+            changeType: "call_next",
+            studentId: data?.student_id || null
+        });
     } catch (error) {
         res.status(500).json({
             error: "Failed to call next token"
@@ -258,6 +265,12 @@ router.patch("/queue/:id/complete", async (req, res) => {
     }
 
     try {
+        const { data: existingToken } = await req.supabase
+            .from("queue")
+            .select("student_id, service_id")
+            .eq("id", queueId)
+            .maybeSingle();
+
         const { data, error } = await req.supabase.rpc(
             "complete_staff_queue_token",
             { p_queue_id: queueId }
@@ -272,6 +285,11 @@ router.patch("/queue/:id/complete", async (req, res) => {
         res.json({
             message: "Queue token completed",
             token: data
+        });
+        notifyQueueUpdate({
+            serviceId: data?.service_id,
+            changeType: "token_completed",
+            studentId: existingToken?.student_id || data?.student_id || null
         });
     } catch (error) {
         res.status(500).json({
@@ -289,6 +307,12 @@ router.patch("/queue/:id/skip", async (req, res) => {
     }
 
     try {
+        const { data: existingToken } = await req.supabase
+            .from("queue")
+            .select("student_id, service_id")
+            .eq("id", queueId)
+            .maybeSingle();
+
         const { data, error } = await req.supabase.rpc(
             "skip_staff_queue_token",
             { p_queue_id: queueId }
@@ -303,6 +327,11 @@ router.patch("/queue/:id/skip", async (req, res) => {
         res.json({
             message: "Queue token skipped",
             token: data
+        });
+        notifyQueueUpdate({
+            serviceId: data?.service_id,
+            changeType: "token_skipped",
+            studentId: existingToken?.student_id || data?.student_id || null
         });
     } catch (error) {
         res.status(500).json({
