@@ -85,7 +85,6 @@ function initStudentRealtime() {
             }
             studentRealtimeRefreshTimer = setTimeout(async () => {
                 await loadStudentDashboardData();
-                await refreshQueueOnly();
             }, 250);
         },
         onPersonalUpdate: (payload) => {
@@ -334,6 +333,75 @@ function renderStudentProfile(profile) {
         role.charAt(0).toUpperCase() + role.slice(1);
     document.getElementById("profileId").textContent = profile.id || "—";
     document.getElementById("profileCreatedAt").textContent = joinedDate;
+
+    const editNameInput = document.getElementById("editFullNameInput");
+    if (editNameInput && document.getElementById("editProfileNameForm")?.classList.contains("d-none")) {
+        editNameInput.value = fullName;
+    }
+}
+
+function setProfileNotice(type, text) {
+    const box = document.getElementById("profileNotice");
+    const textEl = document.getElementById("profileNoticeText");
+    if (!box || !textEl) return;
+
+    box.classList.remove("d-none", "cq-notice-success", "cq-notice-error");
+    if (!text) {
+        box.classList.add("d-none");
+        return;
+    }
+    if (type === "success") box.classList.add("cq-notice-success");
+    if (type === "error") box.classList.add("cq-notice-error");
+    textEl.textContent = text;
+}
+
+async function saveStudentProfileName(event) {
+    event.preventDefault();
+    if (isPreviewMode()) {
+        setProfileNotice("info", "Profile editing is disabled in preview mode.");
+        return;
+    }
+
+    const input = document.getElementById("editFullNameInput");
+    const saveBtn = document.getElementById("saveProfileNameBtn");
+    const fullName = (input?.value || "").trim();
+
+    if (fullName.length < 2) {
+        setProfileNotice("error", "Please enter at least 2 characters.");
+        return;
+    }
+
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Saving...";
+    }
+
+    try {
+        const response = await fetch("/api/auth/profile", {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ full_name: fullName })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to update profile name");
+        }
+
+        window.currentUser = data.user;
+        renderStudentProfile(data.user);
+        document.getElementById("editProfileNameForm")?.classList.add("d-none");
+        setProfileNotice("success", "Your profile name has been updated.");
+    } catch (error) {
+        setProfileNotice("error", error.message || "Failed to update profile name.");
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = "Save";
+        }
+    }
 }
 
 /**
@@ -541,10 +609,12 @@ function renderQueueSection(containerId, queuePreview) {
 
     const status = (queuePreview.status || "waiting").toLowerCase();
     const currentServing =
-        queuePreview.current_serving_token !== null &&
-        queuePreview.current_serving_token !== undefined
-            ? `#${queuePreview.current_serving_token}`
-            : "Not started";
+        queuePreview.current_serving_token_display
+            ? queuePreview.current_serving_token_display
+            : queuePreview.current_serving_token !== null &&
+              queuePreview.current_serving_token !== undefined
+                ? `#${queuePreview.current_serving_token}`
+                : "Not started";
     const positionLabel =
         queuePreview.position === 0
             ? "Now Serving"
@@ -1390,6 +1460,25 @@ function setupEventListeners() {
     document.getElementById("dismissQueueNoticeBtn")?.addEventListener("click", () => {
         setQueueNotice(null, "");
     });
+
+    // Profile name edit controls
+    document.getElementById("editProfileNameBtn")?.addEventListener("click", () => {
+        if (isPreviewMode()) {
+            setProfileNotice("info", "Profile editing is disabled in preview mode.");
+            return;
+        }
+        setProfileNotice(null, "");
+        const input = document.getElementById("editFullNameInput");
+        if (input && window.currentUser?.full_name) {
+            input.value = window.currentUser.full_name;
+        }
+        document.getElementById("editProfileNameForm")?.classList.remove("d-none");
+        input?.focus();
+    });
+    document.getElementById("cancelEditProfileNameBtn")?.addEventListener("click", () => {
+        document.getElementById("editProfileNameForm")?.classList.add("d-none");
+    });
+    document.getElementById("editProfileNameForm")?.addEventListener("submit", saveStudentProfileName);
 
     // Booking wizard controls
     document.getElementById("resetBookingBtn")?.addEventListener("click", resetBookingWizard);

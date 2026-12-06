@@ -41,10 +41,15 @@ if (registerForm) {
                 })
             });
 
-            const data = await response.json();
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                data = {};
+            }
 
             if (!response.ok) {
-                message.textContent = data.error;
+                message.textContent = data.error || "Registration failed";
                 message.className = "text-danger mt-3";
                 return;
             }
@@ -58,6 +63,7 @@ if (registerForm) {
 
         } catch (error) {
             message.textContent = "Unable to connect to server";
+            message.className = "text-danger mt-3";
         }
     });
 }
@@ -66,6 +72,16 @@ if (registerForm) {
 if (loginForm) {
     loginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+        message.textContent = "";
+
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        if (!email || !password) {
+            message.textContent = "Email and password are required";
+            message.className = "text-danger mt-3";
+            return;
+        }
 
         try {
             const response = await fetch("/api/auth/login", {
@@ -73,16 +89,19 @@ if (loginForm) {
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    email: document.getElementById("email").value,
-                    password: document.getElementById("password").value
-                })
+                body: JSON.stringify({ email, password })
             });
 
-            const data = await response.json();
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                data = {};
+            }
 
             if (!response.ok) {
-                message.textContent = data.error;
+                message.textContent = data.error || "Unable to sign in";
+                message.className = "text-danger mt-3";
                 return;
             }
 
@@ -104,6 +123,7 @@ if (loginForm) {
 
         } catch (error) {
             message.textContent = "Unable to connect to server";
+            message.className = "text-danger mt-3";
         }
     });
 }

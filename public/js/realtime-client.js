@@ -1,6 +1,7 @@
 (function () {
     let socket = null;
-    let subscribedServiceIds = [];
+    let desiredServiceIds = [];
+    let joinedServiceIds = new Set();
     let queueUpdateCallback = null;
     let personalUpdateCallback = null;
     let statusCallback = null;
@@ -12,29 +13,41 @@
         if (statusCallback) statusCallback(status);
     }
 
+    function normalizeIds(serviceIds) {
+        return Array.from(
+            new Set(
+                (serviceIds || [])
+                    .map(Number)
+                    .filter((id) => Number.isInteger(id) && id > 0)
+            )
+        );
+    }
+
     function updateSubscriptions(serviceIds) {
+        desiredServiceIds = normalizeIds(serviceIds);
+
         if (!socket || !socket.connected) {
-            subscribedServiceIds = serviceIds.map(Number).filter(Number.isInteger);
             return;
         }
 
-        const nextIds = new Set(
-            serviceIds.map(Number).filter((id) => Number.isInteger(id) && id > 0)
-        );
+        const nextSet = new Set(desiredServiceIds);
 
-        subscribedServiceIds.forEach((serviceId) => {
-            if (!nextIds.has(serviceId)) {
+        joinedServiceIds.forEach((serviceId) => {
+            if (!nextSet.has(serviceId)) {
                 socket.emit("queue:unsubscribe", { serviceId });
+                joinedServiceIds.delete(serviceId);
             }
         });
 
-        nextIds.forEach((serviceId) => {
-            if (!subscribedServiceIds.includes(serviceId)) {
-                socket.emit("queue:subscribe", { serviceId });
+        desiredServiceIds.forEach((serviceId) => {
+            if (!joinedServiceIds.has(serviceId)) {
+                socket.emit("queue:subscribe", { serviceId }, (ack) => {
+                    if (ack && ack.ok) {
+                        joinedServiceIds.add(serviceId);
+                    }
+                });
             }
         });
-
-        subscribedServiceIds = Array.from(nextIds);
     }
 
     function connect(options) {
@@ -44,7 +57,8 @@
         queueUpdateCallback = options.onQueueUpdate || null;
         personalUpdateCallback = options.onPersonalUpdate || null;
         statusCallback = options.onStatusChange || null;
-        subscribedServiceIds = (options.serviceIds || []).map(Number);
+        desiredServiceIds = normalizeIds(options.serviceIds);
+        joinedServiceIds = new Set();
 
         socket = window.io({
             auth: { token: options.token },
@@ -52,11 +66,13 @@
         });
 
         socket.on("connect", () => {
+            joinedServiceIds = new Set();
             setStatus("live");
-            updateSubscriptions(subscribedServiceIds);
+            updateSubscriptions(desiredServiceIds);
         });
 
         socket.on("disconnect", () => {
+            joinedServiceIds = new Set();
             setStatus("offline");
         });
 
@@ -65,6 +81,7 @@
         });
 
         socket.on("connect_error", () => {
+            joinedServiceIds = new Set();
             setStatus("offline");
         });
 
@@ -82,7 +99,8 @@
     }
 
     function disconnect() {
-        subscribedServiceIds = [];
+        desiredServiceIds = [];
+        joinedServiceIds = new Set();
         if (socket) {
             socket.removeAllListeners();
             socket.disconnect();

@@ -16,6 +16,9 @@ function mapQueueErrorStatus(message) {
     if (lower.includes("unique") || lower.includes("duplicate") || lower.includes("already")) {
         return 409;
     }
+    if (lower.includes("authentication")) {
+        return 401;
+    }
     if (lower.includes("only students")) {
         return 403;
     }
@@ -224,6 +227,7 @@ router.get("/:serviceId/status", ...requireStudent, async (req, res) => {
                 : null
         });
     } catch (error) {
+        console.error("[Queue] Failed to load queue status:", error.message || error);
         res.status(500).json({ error: "Failed to load queue status" });
     }
 });

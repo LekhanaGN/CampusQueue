@@ -58,6 +58,12 @@ async function fetchStudentAppointments(supabase, studentId) {
     return (data || []).map(formatAppointment);
 }
 
+function formatTokenDisplay(serviceId, tokenNumber) {
+    if (!serviceId || tokenNumber === null || tokenNumber === undefined) return null;
+    const letter = String.fromCharCode(64 + Number(serviceId));
+    return `${letter}${String(tokenNumber).padStart(3, "0")}`;
+}
+
 /**
  * Loads the student's active queue token (waiting or serving) and calculates
  * the current serving token, queue position, and estimated waiting time.
@@ -97,29 +103,32 @@ async function buildQueuePreview(supabase, studentId) {
     const service = activeToken.services || null;
     const avgServiceTime = service ? service.avg_service_time : 5;
 
-    // Fetch today's serving and waiting tokens for the same service
-    const { data: serviceQueue, error: queueError } = await supabase
-        .from("queue")
-        .select("token_number, status")
-        .eq("service_id", activeToken.service_id)
-        .eq("queue_date", activeToken.queue_date)
-        .in("status", ["waiting", "serving"]);
+    // Use the SECURITY DEFINER RPC so queue position and serving token reflect
+    // all students in the service queue rather than only rows visible via student RLS.
+    const { data: statusData, error: statusError } = await supabase.rpc(
+        "get_queue_status",
+        {
+            p_service_id: activeToken.service_id,
+            p_date: activeToken.queue_date
+        }
+    );
 
-    if (queueError) {
-        throw queueError;
+    let currentServingToken = null;
+    let position = activeToken.status === "serving" ? 0 : 1;
+    let estimatedWaitMinutes = activeToken.status === "serving" ? 0 : avgServiceTime;
+
+    if (!statusError && statusData) {
+        currentServingToken = statusData.serving_token ?? null;
+        if (statusData.my_position !== null && statusData.my_position !== undefined) {
+            position = statusData.my_position;
+        }
+        if (
+            statusData.estimated_wait_minutes !== null &&
+            statusData.estimated_wait_minutes !== undefined
+        ) {
+            estimatedWaitMinutes = statusData.estimated_wait_minutes;
+        }
     }
-
-    const rows = serviceQueue || [];
-    const servingRow = rows.find((row) => row.status === "serving");
-    const waitingAhead = rows.filter(
-        (row) => row.status === "waiting" && row.token_number < activeToken.token_number
-    ).length;
-
-    const isServing = activeToken.status === "serving";
-    const position = isServing ? 0 : waitingAhead + 1;
-    const estimatedWaitMinutes = isServing
-        ? 0
-        : (waitingAhead + (servingRow ? 1 : 0)) * avgServiceTime;
 
     return {
         activeCount: activeTokens.length,
@@ -128,7 +137,12 @@ async function buildQueuePreview(supabase, studentId) {
             service_id: activeToken.service_id,
             service_name: service ? service.name : "College Service",
             token_number: activeToken.token_number,
-            current_serving_token: servingRow ? servingRow.token_number : null,
+            token_display: formatTokenDisplay(activeToken.service_id, activeToken.token_number),
+            current_serving_token: currentServingToken,
+            current_serving_token_display: formatTokenDisplay(
+                activeToken.service_id,
+                currentServingToken
+            ),
             position,
             estimated_wait_minutes: estimatedWaitMinutes,
             status: activeToken.status,

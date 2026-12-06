@@ -9,8 +9,10 @@ function escapeHtml(value) {
     return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
 function todayString() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    return new Date().toISOString().slice(0, 10);
+}
+function daysAgoString(days) {
+    return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 }
 function formatDate(value) {
     if (!value) return "—";
@@ -64,7 +66,7 @@ async function loadOverview() {
             api("/api/admin/services"),
             api(`/api/admin/queues?date=${todayString()}&limit=8`),
             api(`/api/admin/appointments?date=${todayString()}&limit=8`),
-            api(`/api/admin/analytics?from=${todayString()}&to=${todayString()}`)
+            api(`/api/admin/analytics?from=${daysAgoString(6)}&to=${todayString()}`)
         ]);
         services=serviceData.services||[];
         renderStats(overview.stats||{});
@@ -249,7 +251,7 @@ document.addEventListener("dashboardReady",async(event)=>{
     const now=new Date();
     document.getElementById("todayDate").textContent=`Admin Overview · ${now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})}`;
     document.getElementById("adminGreetingHeading").textContent=`Good ${now.getHours()<12?"morning":now.getHours()<17?"afternoon":"evening"}, ${event.detail.full_name||"Admin"}`;
-    document.getElementById("analyticsFrom").value=todayString();document.getElementById("analyticsTo").value=todayString();document.getElementById("queueDateFilter").value=todayString();
+    document.getElementById("analyticsFrom").value=daysAgoString(6);document.getElementById("analyticsTo").value=todayString();document.getElementById("queueDateFilter").value=todayString();
     await loadOverview();await loadStudents();await loadStaff();await loadServices();await loadAppointments();await loadQueues();await loadAnalytics();initRealtime();
 
     document.querySelectorAll(".cq-nav-item[data-section]").forEach(b=>b.addEventListener("click",()=>switchSection(b.dataset.section)));

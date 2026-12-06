@@ -69,6 +69,7 @@ AS $$
     ORDER BY ts.start_time ASC;
 $$;
 
+REVOKE ALL ON FUNCTION public.get_service_slots(INT, DATE) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_service_slots(INT, DATE) TO authenticated;
 
 -- 4. Atomic booking function using row-level locking to enforce slot capacity safely
@@ -147,6 +148,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.book_appointment(INT, INT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.book_appointment(INT, INT) TO authenticated;
 
 -- Secure cancellation for the authenticated student
@@ -221,7 +223,7 @@ SELECT
     (CURRENT_DATE + d.day_offset + t.slot_hour * INTERVAL '1 hour' + INTERVAL '30 minutes')::TIMESTAMPTZ,
     5
 FROM public.services s
-CROSS JOIN (VALUES (1), (2), (3), (4), (5)) AS d(day_offset)
+CROSS JOIN (VALUES (0), (1), (2), (3), (4), (5), (6)) AS d(day_offset)
 CROSS JOIN (VALUES (9), (10), (11), (14), (15)) AS t(slot_hour)
 WHERE s.is_active = TRUE
 ON CONFLICT (service_id, start_time) DO NOTHING;

@@ -4,13 +4,30 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE
+    v_name TEXT;
 BEGIN
+    v_name := NULLIF(BTRIM(COALESCE(
+        NEW.raw_user_meta_data->>'full_name',
+        NEW.raw_user_meta_data->>'name',
+        NEW.raw_user_meta_data->>'display_name',
+        ''
+    )), '');
+
+    IF v_name IS NULL THEN
+        v_name := COALESCE(
+            NULLIF(INITCAP(REGEXP_REPLACE(SPLIT_PART(COALESCE(NEW.email, ''), '@', 1), '[._-]+', ' ', 'g')), ''),
+            'Student'
+        );
+    END IF;
+
     INSERT INTO public.profiles (id, full_name, role)
     VALUES (
         NEW.id,
-        COALESCE(NEW.raw_user_meta_data->>'full_name', 'User'),
+        v_name,
         'student'
-    );
+    )
+    ON CONFLICT (id) DO NOTHING;
 
     RETURN NEW;
 END;

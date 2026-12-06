@@ -103,6 +103,7 @@ router.get("/slots/dates", ...requireStudent, async (req, res) => {
 
         res.json({ serviceId, dates });
     } catch (error) {
+        console.error("[Appointments] Failed to load available dates:", error.message || error);
         res.status(500).json({ error: "Failed to load available dates" });
     }
 });
@@ -172,6 +173,7 @@ router.get("/slots", ...requireStudent, async (req, res) => {
 
         res.json({ serviceId, date, slots });
     } catch (error) {
+        console.error("[Appointments] Failed to load time slots:", error.message || error);
         res.status(500).json({ error: "Failed to load time slots" });
     }
 });
@@ -238,6 +240,7 @@ router.post("/appointments", ...requireStudent, async (req, res) => {
             appointment: studentRoutes.formatAppointment(fullAppt)
         });
     } catch (error) {
+        console.error("[Appointments] Failed to book appointment:", error.message || error);
         res.status(500).json({ error: "Failed to book appointment" });
     }
 });
@@ -251,6 +254,7 @@ router.get("/appointments/my", ...requireStudent, async (req, res) => {
         );
         res.json({ appointments });
     } catch (error) {
+        console.error("[Appointments] Failed to load your appointments:", error.message || error);
         res.status(500).json({ error: "Failed to load your appointments" });
     }
 });
@@ -283,6 +287,7 @@ router.delete("/appointments/:id", ...requireStudent, async (req, res) => {
             appointment: updated
         });
     } catch (error) {
+        console.error("[Appointments] Failed to cancel appointment:", error.message || error);
         res.status(500).json({ error: "Failed to cancel appointment" });
     }
 });

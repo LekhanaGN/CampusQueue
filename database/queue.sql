@@ -13,6 +13,7 @@ BEGIN;
 -- ----------------------------------------------------------------
 
 -- Students may read only their own queue entries
+DROP POLICY IF EXISTS "Students read own queue entries" ON public.queue;
 CREATE POLICY "Students read own queue entries"
 ON public.queue
 FOR SELECT
@@ -20,6 +21,7 @@ TO authenticated
 USING (student_id = auth.uid());
 
 -- Students may insert a queue entry only for themselves
+DROP POLICY IF EXISTS "Students insert own queue entries" ON public.queue;
 CREATE POLICY "Students insert own queue entries"
 ON public.queue
 FOR INSERT
@@ -126,6 +128,18 @@ BEGIN
         hashtext(p_service_id::TEXT || '_' || p_date::TEXT)
     );
 
+    -- Prevent duplicate active tokens with a friendly message
+    IF EXISTS (
+        SELECT 1
+        FROM public.queue
+        WHERE student_id = v_student_id
+          AND service_id = p_service_id
+          AND queue_date = p_date
+          AND status IN ('waiting', 'serving')
+    ) THEN
+        RAISE EXCEPTION 'You already have an active token in this service queue';
+    END IF;
+
     -- Determine next token number (sequential per service per date)
     SELECT COALESCE(MAX(token_number), 0) + 1
       INTO v_next_token
@@ -141,6 +155,9 @@ BEGIN
     RETURN v_new_row;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.book_queue_token(INT, DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.book_queue_token(INT, DATE) TO authenticated;
 
 -- ----------------------------------------------------------------
 -- 4. RPC: get_queue_status
@@ -240,6 +257,9 @@ BEGIN
     RETURN v_result;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.get_queue_status(INT, DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_queue_status(INT, DATE) TO authenticated;
 
 -- Secure cancellation for the authenticated student. The advisory lock makes
 -- cancellation serialize with queue joining and staff Call Next operations.
